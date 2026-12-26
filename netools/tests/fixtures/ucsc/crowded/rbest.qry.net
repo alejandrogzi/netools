@@ -83,3 +83,5 @@ net é_1 623
  fill 521 9 a.b:7-9 - 537 9 id 671 score 6785622 ali 9 qDup 0 type top
  fill 567 39 A,b;c - 215 40 id 361 score 222793 ali 39 qDup 40 type top
  fill 622 1 A,b;c - 272 1 id 718 score 750029 ali 1 qDup 1 type top
+net edges 100
+ fill 40 20 edges + 40 20 id 9001 score 5000 ali 20 qDup 0 type top

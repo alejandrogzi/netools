@@ -423,6 +423,9 @@ chain 5134 chrX_alt 1310 + 664 1310 é_1 623 + 190 263 756
 29	0	0
 4
 
+chain 5000 edges 100 + 40 60 edges 100 + 40 60 9001
+20
+
 chain 3786 a.b:7-9 950 + 547 560 ctg_hap3 78 - 0 3 1045
 2	10	0
 1
@@ -565,6 +568,9 @@ chain 74 chrUn_KI270302v1 717 + 0 2 a.b:7-9 1462 + 0 2 1046
 chain 73 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 42 44 a.b:7-9 1462 + 276 278 414
 2
 
+chain 70 edges 100 + 60 61 edges 100 + 60 61 9002
+1
+
 chain 68 a.b:7-9 950 + 912 950 ctg_hap3 78 - 31 70 902
 1	0	1
 2	1	0
@@ -595,6 +601,9 @@ chain 61 a.b:7-9 950 + 321 398 a.b:7-9 1462 - 823 877 225
 
 chain 61 A,b;c 942 + 850 856 ctg_hap3 78 + 62 68 75
 6
+
+chain 60 edges 100 + 39 40 edges 100 + 39 40 9003
+1
 
 # inner
 chain 59 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 49 é_1 623 - 0 39 457

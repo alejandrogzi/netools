@@ -330,3 +330,12 @@ chain 87 chrX_alt 1310 + 1280 1291 é_1 623 + 233 244 756
 chain 6017 chrX_alt 1310 + 1291 1310 chr10 783 + 552 571 308
 19
 
+chain 60 edges 100 + 39 40 edges 100 + 39 40 9003
+1
+
+chain 5000 edges 100 + 40 60 edges 100 + 40 60 9001
+20
+
+chain 70 edges 100 + 60 61 edges 100 + 60 61 9002
+1
+

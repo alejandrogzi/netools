@@ -75,3 +75,5 @@ net A,b;c 942
  fill 784 82 é_1 - 378 84 id 1307 score 34066 ali 81 qDup 84 type top
   gap 814 1 é_1 - 429 0
    fill 814 1 a.b:7-9 + 472 1 id 18 ali 1 qDup 0 type nonSyn
+net edges 100
+ fill 40 20 edges + 40 20 id 9001 score 5000 ali 20 qDup 0 type top

@@ -47,10 +47,11 @@ sequences by name alone.
 ## `crowded`
 
 A second set of 150 random chains on sequences of 49 to 1,462 bases, so that most
-chains take bases that others have. It was chosen because these mistakes change its
+chains take bases that others have. Three more chains were put in on `edges`: one of
+20 bases, and one of a single base on each side of it. The set was chosen because these mistakes change its
 answers, and none of them changes those of the first set:
 
-- `chainPreNet` without the base on both sides of a block, on the reference alone, or
+- `chainPreNet` without the base before or after a block, on the reference alone, or
   with the chains of `_hap` and `_alt` queries (`rbest.*`);
 - a fill with the score 0 that is written (`syntenic.net`, `rbest.*.net`);
 - the score of a part as (score x part) / whole instead of score x (part / whole).

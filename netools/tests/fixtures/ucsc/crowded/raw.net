@@ -136,3 +136,7 @@ net chrX_alt 1310
    fill 1277 1 é_1 + 230 1 id 756 score 74 ali 1
  fill 1280 11 é_1 + 233 11 id 756 score 818 ali 11
  fill 1291 19 chr10 + 552 19 id 308 score 114035 ali 19
+net edges 100
+ fill 39 1 edges + 39 1 id 9003 score 60 ali 1
+ fill 40 20 edges + 40 20 id 9001 score 5000 ali 20
+ fill 60 1 edges + 60 1 id 9002 score 70 ali 1

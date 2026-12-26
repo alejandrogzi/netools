@@ -16,13 +16,12 @@
 
 mod chain;
 mod convert;
-mod genome;
-mod pairs;
 mod rbest;
 mod subset;
 
+pub use chaintools::seq::genome::Genome;
+
 pub use chain::{ChainSet, PlacedBlock, PlacedChain, Side, read_chains};
 pub use convert::{Converter, Format};
-pub use genome::Genome;
 pub use rbest::{PreNetOptions, ReciprocalBest, pre_net, reciprocal_best, sort_by_score, stitch};
 pub use subset::{Piece, Run, SectionPieces, SubsetOptions, Territory, pieces};

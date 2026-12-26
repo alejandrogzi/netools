@@ -53,7 +53,7 @@ log = { version = "0.4", optional = true }
 simple_logger = { version = "5", optional = true, features = ["stderr"] }
 num_cpus = { version = "1", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
-chaintools = { version = "0.0.14", optional = true }
+chaintools = { version = "0.0.15", optional = true }
 twobit = { version = "0.2.2", optional = true }
 
 [profile.release]

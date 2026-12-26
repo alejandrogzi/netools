@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Feature `align` with the library functions behind these commands.
 - `FieldOrder::Ucsc` for the writer, and `Reader::comments`.
 
-The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF byte for
-byte. All of this works with chaintools 0.0.14.
+The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF and the
+tables byte for byte.
 
 ### Changed
 
@@ -39,6 +39,8 @@ byte. All of this works with chaintools 0.0.14.
 - The parser reads the counts at the end of a record only once if the next record has
   the same, and finds the sections without a look at every line; the writer formats
   numbers itself. All commands gain, the output is the same.
+- Depends on `chaintools` 0.0.15, whose `Genome` and alignments `align` uses. With
+  the feature `gzip` it brings libdeflate, so a build needs a C compiler.
 - Input from memory, standard input or gzip is no longer copied once more after it has
   been read.
 - The smallest Rust version is written as 1.88, which 0.0.4 needed already.

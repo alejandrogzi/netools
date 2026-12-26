@@ -8,10 +8,12 @@ use std::io::Write;
 use std::ops::Range;
 
 use chaintools::Block;
+use chaintools::seq::align::{
+    Aligned, KENT_MAX_GAP, MafRow, PafRecord, Scoring, Segment, write_maf_block,
+};
+use chaintools::seq::genome::Genome;
 
 use super::chain::{ChainSet, PlacedBlock, PlacedChain, Side, gap, trim};
-use super::genome::Genome;
-use super::pairs::{Aligned, KENT_MAX_GAP, MafRow, PafRecord, Scoring, Segment, write_maf_block};
 use super::subset::SectionPieces;
 use crate::chainnet::{ChainNetError, Result};
 use crate::model::Strand;

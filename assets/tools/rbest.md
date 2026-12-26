@@ -16,8 +16,10 @@ netools rbest <CHAIN> [--net <NET>]
 `CHAIN` has the chains that a NET uses, like the liftOver files of UCSC. With
 `--net` it has all chains, and they are cut to that NET first.
 
-A chain with a block of 0 bases is an error, as in `netools net`; the programs of
-UCSC accept it.
+Chains may have blocks of 0 bases, like `0 5 5`:
+the NETs follow `chainNet` there too. Where `chainNet` ends with a failed assertion,
+because a fill would have nothing but one block of 0 bases, this is an error with the
+id of the chain.
 
 ## What it does
 

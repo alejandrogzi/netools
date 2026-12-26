@@ -78,21 +78,30 @@ impl PlacedChain {
             },
             blocks,
         };
-        let whole = &self.reference.range;
-        if stretch.start > whole.start || stretch.end < whole.end {
-            let share = part.reference.range.len() as f64 / whole.len() as f64;
+        if !self.is_in(&stretch) {
+            let share = part.reference.range.len() as f64 / self.reference.range.len() as f64;
             part.score = (self.score as f64 * share).round_ties_even() as i64;
         }
         Some(part)
     }
 
-    /// Which blocks reach into a stretch of the reference.
+    /// Which blocks reach into a stretch of the reference: blocks of 0 bases if
+    /// they lie inside it, and at its borders only if it has the whole chain.
     pub(crate) fn blocks_in(&self, stretch: &Range<u32>) -> Range<usize> {
+        if self.is_in(stretch) {
+            return 0..self.blocks.len();
+        }
         let first = self
             .blocks
             .partition_point(|block| block.reference + block.size <= stretch.start);
         let rest = &self.blocks[first..];
         first..first + rest.partition_point(|block| block.reference < stretch.end)
+    }
+
+    /// Whether the chain lies in a stretch of the reference as a whole.
+    fn is_in(&self, stretch: &Range<u32>) -> bool {
+        let whole = &self.reference.range;
+        stretch.start <= whole.start && whole.end <= stretch.end
     }
 
     /// The chain seen from the query: the sides change places, and if the query

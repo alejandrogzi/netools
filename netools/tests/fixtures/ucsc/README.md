@@ -59,3 +59,11 @@ answers, and none of them changes those of the first set:
 
 The files are made with the commands above, with `syntenic.net` in the place of
 `noted.net`.
+
+## `zeros`
+
+A third set, whose 48 chains have 95 blocks of 0 bases: inside a block, in a gap,
+several in a row, with a gap on one side only, and before the first or behind the last
+base of a chain. On `borders` they lie at the borders of a space of the NET. Three
+alignments of `net.axt` have no base at all. The commands are the same, but for
+`chainNet -minSpace=1 -minFill=0 -minScore=0`, and `axtToMaf` without prefixes.

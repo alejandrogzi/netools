@@ -35,6 +35,8 @@ byte. All of this works with chaintools 0.0.14.
   `a.net` empty. Links and other spellings of a path count too, and so do two
   outputs with one name.
 - An input that cannot be opened is named in the error.
+- `netools net` takes chains with blocks of 0 bases, like `0 5 5`, and gives them the
+  place that `chainNet` gives them. They were an error.
 
 ---
 

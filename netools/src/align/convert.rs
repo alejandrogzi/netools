@@ -195,8 +195,12 @@ impl<'a> Converter<'a> {
                 }
                 let start = all[first].reference.max(piece.stretch.start);
                 let end = (all[n].reference + all[n].size).min(piece.stretch.end);
-                let one_block = first == n;
-                if start < end || !one_block {
+                // `netToAxt` writes an alignment without a pair of bases too, where a
+                // block of 0 stands alone. In PAF it would have no CIGAR.
+                let has_pairs = |block: &PlacedBlock| {
+                    block.reference.max(start) < (block.reference + block.size).min(end)
+                };
+                if self.format != Format::Paf || all[first..=n].iter().any(has_pairs) {
                     cuts.push(Cut {
                         chain: number as u32,
                         blocks: (first as u32, n as u32 + 1),

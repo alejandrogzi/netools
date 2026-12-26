@@ -63,8 +63,10 @@ fn syntenic_is_net_syntenic() {
     // What is there already is counted again, not added up.
     same(&["syntenic", &fixture("syntenic.net")], "syntenic.net");
     // Has fills with a score of 0.
-    let raw = fixture("crowded/raw.net");
-    same(&["syntenic", &raw], "crowded/syntenic.net");
+    for set in ["crowded", "zeros"] {
+        let raw = fixture(&format!("{set}/raw.net"));
+        same(&["syntenic", &raw], &format!("{set}/syntenic.net"));
+    }
 }
 
 /// Compares a file that a command wrote besides its standard output.
@@ -120,13 +122,147 @@ fn subset_is_net_chain_subset() {
     // Has a part with another score if it is multiplied before it is divided.
     let [net, chain] = ["syntenic.net", "in.chain"].map(|name| fixture(&format!("crowded/{name}")));
     same(&["subset", &net, &chain], "crowded/subset.chain");
+    // Has blocks of 0 bases, also at the ends of the chains and of the parts.
+    let [net, chain] = ["syntenic.net", "in.chain"].map(|name| fixture(&format!("zeros/{name}")));
+    let subset = ["subset", &net, &chain];
+    same(&subset, "zeros/subset.chain");
+    let split = [&subset[..], &["--split-on-insert"]].concat();
+    same(&split, "zeros/subset.split.chain");
+}
+
+/// `netools net` with blocks of 0 bases: a random set, and small chains where a rule of
+/// its own decides. Where `chainNet` ends with a failed assertion this is an error.
+#[test]
+fn net_is_chain_net_with_blocks_of_0_bases() {
+    let folder = Folder::new();
+    let path = |name: &str| folder.0.join(name).to_str().unwrap().to_owned();
+    let (r, q) = (path("r.net"), path("q.net"));
+    let net = |chain: &str, sizes: [&str; 2], min_fill: u32| {
+        let output = Command::new(env!("CARGO_BIN_EXE_netools"))
+            .args(["net", "--chain", chain, "--reference-sizes", sizes[0]])
+            .args(["--query-sizes", sizes[1], "--min-space", "1"])
+            .args(["--min-score", "0", "--min-fill", &min_fill.to_string()])
+            .args(["--reference-net", &r, "--query-net", &q])
+            .output()
+            .unwrap();
+        let nets = [&r, &q].map(|path| std::fs::read_to_string(path).unwrap_or_default());
+        let error = String::from_utf8(output.stderr).unwrap();
+        output.status.success().then_some(nets).ok_or(error)
+    };
+    let [chain, r_sizes, q_sizes] =
+        ["in.chain", "r.sizes", "q.sizes"].map(|name| fixture(&format!("zeros/{name}")));
+    let nets = net(&chain, [&r_sizes, &q_sizes], 0).unwrap();
+    for (net, answer) in nets.iter().zip(["raw.net", "q.raw.net"]) {
+        let answer = std::fs::read_to_string(fixture(&format!("zeros/{answer}"))).unwrap();
+        assert!(answer.len() > 3000 && *net == answer);
+    }
+
+    std::fs::write(path("r.sizes"), "r\t300\n").unwrap();
+    std::fs::write(path("q.sizes"), "q\t400\n").unwrap();
+    let cases = [
+        // Blocks of 0 at both ends, and two gaps that touch.
+        (
+            0,
+            "chain 5000 r 300 + 10 97 q 400 + 10 99 1\n0 5 5\n0 30 30\n20 3 0\n0 4 9\n20 5 5\n0\n\nchain 100 r 300 + 50 250 q 400 + 150 350 2\n200\n\n",
+            Some(
+                "net r 300\n fill 15 77 q + 15 79 id 1 score 5000 ali 40\n  gap 10 5 q + 10 5\n  gap 15 30 q + 15 30\n  gap 65 3 q + 65 0\n   fill 65 3 q + 165 3 id 2 score 2 ali 3\n  gap 68 4 q + 65 9\n   fill 68 4 q + 168 4 id 2 score 2 ali 4\n  gap 92 5 q + 94 5\n   fill 92 5 q + 192 5 id 2 score 2 ali 5\n fill 97 153 q + 197 153 id 2 score 76 ali 153\nnet q 400\n fill 15 79 r + 15 77 id 1 score 5000 ali 40\n  gap 10 5 r + 10 5\n  gap 15 30 r + 15 30\n  gap 65 9 r + 68 4\n  gap 94 5 r + 92 5\n fill 150 200 r + 50 200 id 2 score 100 ali 200\n",
+            ),
+        ),
+        // The same on the other strand.
+        (
+            0,
+            "chain 5000 r 300 + 10 97 q 400 - 10 99 1\n0 5 5\n0 30 30\n20 3 0\n0 4 9\n20 5 5\n0\n\nchain 100 r 300 + 50 250 q 400 + 150 350 2\n200\n\n",
+            Some(
+                "net r 300\n fill 15 77 q - 306 79 id 1 score 5000 ali 40\n  gap 10 5 q - 385 5\n  gap 15 30 q - 355 30\n  gap 65 3 q - 335 0\n   fill 65 3 q + 165 3 id 2 score 2 ali 3\n  gap 68 4 q - 326 9\n   fill 68 4 q + 168 4 id 2 score 2 ali 4\n  gap 92 5 q - 301 5\n   fill 92 5 q + 192 5 id 2 score 2 ali 5\n fill 97 153 q + 197 153 id 2 score 76 ali 153\nnet q 400\n fill 150 151 r + 50 151 id 2 score 76 ali 151\n fill 306 79 r - 15 77 id 1 score 5000 ali 40\n  gap 301 5 r - 72 25\n   fill 301 5 r + 201 5 id 2 score 2 ali 5\n  gap 326 9 r - 68 24\n   fill 326 9 r + 226 9 id 2 score 4 ali 9\n  gap 355 30 r - 15 50\n  gap 385 5 r - 10 5\n",
+            ),
+        ),
+        // A fill of nothing else is written with 0 bases.
+        (
+            0,
+            "chain 9000 r 300 + 10 150 q 400 + 10 50 1\n20 100 0\n20\n\nchain 4000 r 300 + 15 150 q 400 + 60 195 2\n5 20 20\n0 10 10\n0 7 7\n0 6 6\n0 67 67\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            Some(
+                "net r 300\n fill 10 140 q + 10 40 id 1 score 9000 ali 40\n  gap 30 100 q + 30 0\n   fill 50 7 q + 95 7 id 2 score 0 ali 0\n    gap 40 10 q + 85 10\n    gap 50 7 q + 95 7\n     fill 50 7 q + 150 7 id 3 score 4 ali 7\n    gap 57 6 q + 102 6\n     fill 57 6 q + 157 6 id 3 score 3 ali 6\n   fill 63 67 q + 163 67 id 3 score 34 ali 67\n fill 150 100 q + 250 100 id 3 score 50 ali 100\nnet q 400\n fill 10 40 r + 10 140 id 1 score 9000 ali 40\n fill 60 135 r + 15 135 id 2 score 4000 ali 25\n  gap 65 20 r + 20 20\n  gap 85 10 r + 40 10\n  gap 95 7 r + 50 7\n  gap 102 6 r + 57 6\n  gap 108 67 r + 63 67\n   fill 150 25 r + 50 25 id 3 score 12 ali 25\n fill 195 155 r + 95 155 id 3 score 78 ali 155\n",
+            ),
+        ),
+        // With a smallest size it is not, but its place is taken.
+        (
+            1,
+            "chain 9000 r 300 + 10 150 q 400 + 10 50 1\n20 100 0\n20\n\nchain 4000 r 300 + 15 150 q 400 + 60 195 2\n5 20 20\n0 10 10\n0 7 7\n0 6 6\n0 67 67\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            Some(
+                "net r 300\n fill 10 140 q + 10 40 id 1 score 9000 ali 40\n  gap 30 100 q + 30 0\n   fill 63 67 q + 163 67 id 3 score 34 ali 67\n fill 150 100 q + 250 100 id 3 score 50 ali 100\nnet q 400\n fill 10 40 r + 10 140 id 1 score 9000 ali 40\n fill 60 135 r + 15 135 id 2 score 4000 ali 25\n  gap 65 20 r + 20 20\n  gap 85 10 r + 40 10\n  gap 95 7 r + 50 7\n  gap 102 6 r + 57 6\n  gap 108 67 r + 63 67\n   fill 150 25 r + 50 25 id 3 score 12 ali 25\n fill 195 155 r + 95 155 id 3 score 78 ali 155\n",
+            ),
+        ),
+        // A chain without a base takes its place too.
+        (
+            0,
+            "chain 5000 r 300 + 60 78 q 400 + 60 78 1\n0 5 5\n0 6 6\n0 7 7\n0\n\nchain 100 r 300 + 50 250 q 400 + 150 350 2\n200\n\n",
+            Some(
+                "net r 300\n fill 50 10 q + 150 10 id 2 score 5 ali 10\n fill 78 172 q + 178 172 id 2 score 86 ali 172\nnet q 400\n fill 150 200 r + 50 200 id 2 score 100 ali 200\n",
+            ),
+        ),
+        // One block of 0 alone in a space is no fill if a size is asked for.
+        (
+            1,
+            "chain 9000 r 300 + 10 150 q 400 + 10 50 1\n20 100 0\n20\n\nchain 4000 r 300 + 15 160 q 400 + 60 205 2\n5 20 20\n0 100 100\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            Some(
+                "net r 300\n fill 10 140 q + 10 40 id 1 score 9000 ali 40\n  gap 30 100 q + 30 0\n   fill 50 80 q + 150 80 id 3 score 40 ali 80\n fill 150 10 q + 195 10 id 2 score 1600 ali 10\n fill 160 90 q + 260 90 id 3 score 45 ali 90\nnet q 400\n fill 10 40 r + 10 140 id 1 score 9000 ali 40\n fill 60 145 r + 15 145 id 2 score 4000 ali 25\n  gap 65 20 r + 20 20\n  gap 85 100 r + 40 100\n   fill 150 35 r + 50 35 id 3 score 18 ali 35\n fill 205 145 r + 105 145 id 3 score 72 ali 145\n",
+            ),
+        ),
+        // Without that `chainNet` stops.
+        (
+            0,
+            "chain 9000 r 300 + 10 150 q 400 + 10 50 1\n20 100 0\n20\n\nchain 4000 r 300 + 15 160 q 400 + 60 205 2\n5 20 20\n0 100 100\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            None,
+        ),
+        // Nothing inside the borders of a fill: it stops.
+        (
+            1,
+            "chain 9000 r 300 + 10 150 q 400 + 10 50 1\n20 100 0\n20\n\nchain 4000 r 300 + 15 160 q 400 + 60 205 2\n5 20 20\n0 60 60\n0 40 40\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            None,
+        ),
+        // On the other strand it goes on if the fill is not written.
+        (
+            21,
+            "chain 9000 r 300 + 10 170 q 400 + 10 70 1\n30 100 0\n30\n\nchain 4000 r 300 + 15 175 q 400 - 60 220 2\n5 30 30\n0 60 60\n0 45 45\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            Some(
+                "net r 300\n fill 10 160 q + 10 60 id 1 score 9000 ali 60\n  gap 40 100 q + 40 0\n   fill 110 30 q + 210 30 id 3 score 15 ali 30\n fill 170 80 q + 270 80 id 3 score 40 ali 80\nnet q 400\n fill 10 60 r + 10 160 id 1 score 9000 ali 60\n fill 150 30 r + 50 30 id 3 score 15 ali 30\n fill 180 160 r - 15 160 id 2 score 4000 ali 25\n  gap 200 45 r - 110 65\n   fill 200 45 r + 100 45 id 3 score 22 ali 45\n  gap 245 60 r - 50 60\n   fill 245 60 r + 145 60 id 3 score 30 ali 60\n  gap 305 30 r - 15 35\n   fill 305 30 r + 205 30 id 3 score 15 ali 30\n",
+            ),
+        ),
+        // But not on the NET of the query.
+        (
+            12,
+            "chain 9000 r 300 + 100 120 q 400 + 0 20 1\n20\n\nchain 4000 r 300 + 10 50 q 400 - 337 400 2\n0 30 30\n0 8 31\n2\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            None,
+        ),
+        // Blocks of 0 at one place of the query: it stops.
+        (
+            1,
+            "chain 9000 r 300 + 10 150 q 400 + 10 50 1\n20 100 0\n20\n\nchain 4000 r 300 + 15 150 q 400 + 60 188 2\n5 20 20\n0 10 10\n0 7 0\n0 6 6\n0 67 67\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            None,
+        ),
+    ];
+    for (min_fill, chain, answer) in cases {
+        std::fs::write(path("in.chain"), chain).unwrap();
+        let sizes = [&*path("r.sizes"), &path("q.sizes")];
+        match (net(&path("in.chain"), sizes, min_fill), answer) {
+            (Ok(nets), Some(answer)) => assert_eq!(nets.concat(), answer, "{chain}"),
+            (Err(error), None) => assert!(error.contains("a block of 0 bases"), "{error}"),
+            (nets, answer) => panic!("{chain}{nets:?} instead of {answer:?}"),
+        }
+    }
 }
 
 #[test]
 fn rbest_is_do_recip_best() {
     // In the crowded set many chains take bases that others have, and which of them
     // `chainPreNet` leaves out decides about the NETs.
-    for (set, net) in [("", "noted.net"), ("crowded/", "syntenic.net")] {
+    // The third one has blocks of 0 bases.
+    let sets = [
+        ("", "noted.net"),
+        ("crowded/", "syntenic.net"),
+        ("zeros/", "syntenic.net"),
+    ];
+    for (set, net) in sets {
         let file = |name: &str| fixture(&format!("{set}{name}"));
         let (over, r, q) = (file("over.chain"), file("r.sizes"), file("q.sizes"));
         let rbest = ["rbest", &over, "--reference-sizes", &r, "--query-sizes", &q];
@@ -165,6 +301,16 @@ fn convert_is_net_to_axt_axt_sort_and_axt_to_maf() {
         ];
         same(&with(&prefixes), "net.maf");
     }
+    // Blocks of 0 bases, one of them an alignment of its own.
+    let [net, chain, r, q] = ["syntenic.net", "in.chain", "r.2bit", "q.2bit"]
+        .map(|name| fixture(&format!("zeros/{name}")));
+    let convert = ["convert", &net, &chain, "-r", &r, "-q", &q, "--to"];
+    let with = |more: &[&'static str]| [&convert, more].concat();
+    same(&with(&["axt"]), "zeros/net.axt");
+    same(&with(&["axt", "--no-split"]), "zeros/net.nosplit.axt");
+    same(&with(&["maf"]), "zeros/net.maf");
+    let paf = output(&with(&["paf"]));
+    assert!(paf.lines().count() > 30 && !paf.contains("cg:Z:\t") && !paf.contains("cg:Z:\n"));
 }
 
 /// The sequences of a FASTA file.

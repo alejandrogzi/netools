@@ -37,7 +37,8 @@ The query of the NET is the query of the PAF, and the reference its target. Behi
 the 12 columns are the tags of `lastz --format=paf:wfmash`: `AS:i:` and `cg:Z:`, with
 `=`, `X`, `I` and `D`. Mapping quality is 255, not known. `=` stands for the same
 letter, so also for two `N`. With `--left-align` the score is that of the alignment
-before its gaps were moved.
+before its gaps were moved. An alignment without a pair of bases, which a chain with
+blocks of 0 bases can give, is left out; axt and MAF have it, as from `netToAxt`.
 
 ## Examples
 

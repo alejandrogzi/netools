@@ -266,8 +266,8 @@ netools convert hg38.mm39.net hg38.mm39.all.chain --to maf -r hg38.2bit -q mm39.
 `netSyntenic`, `netChainSubset`, `doRecipBest.pl` and `netToAxt | axtSort |
 axtToMaf`. The `over.chain` files that UCSC publishes are not the output of `subset`
 but of `chainStitchId` after it, which joins the parts of a chain again; `rbest`
-takes both. `net` and `rbest` refuse chains with a block of 0 bases, which
-`chainNet` accepts.
+takes both. Chains with blocks of 0 bases give the NETs that `chainNet` makes of them;
+where it ends with a failed assertion, `net` and `rbest` end with an error.
 
 Tree-aware filter policies are explicit: `prune` (drop failing subtrees,
 UCSC-compatible default), `retain-ancestors` (keep matching paths), and

@@ -1,0 +1,92 @@
+net 0.NW_0123.1 2
+ fill 0 1 0.chr1 - 625 1 id 100060 score 653312 ali 1 qDup 0 type top
+ fill 1 1 0.chrM + 211 1 id 100044 score 3948 ali 1 qDup 0 type top
+net 0.qA 700
+ fill 267 259 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk - 101 9 id 100075 score 1190 ali 9 qDup 9 type top
+  gap 274 250 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk - 103 0
+net 0.tiny 800
+ fill 434 109 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 0 150 id 100001 score 6742 ali 45 qDup 9 type top
+  gap 404 30 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 0 0
+  gap 434 1 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 0 0
+  gap 465 3 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 135 0
+  gap 483 30 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 150 0
+  gap 513 30 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 150 0
+  gap 543 1 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk + 150 0
+net 1.qA 266
+ fill 0 28 1.chr1 - 0 23 id 200020 score 2133247 ali 23 qDup 0 type top
+  gap 23 5 1.chr1 - 0 0
+  gap 28 30 1.chr1 - 0 0
+net 1.b 3
+ fill 2 1 1.ctg|7 + 233 1 id 200035 score 5000 ali 1 qDup 1 type top
+net 1.NW_0123.1 5
+ fill 0 2 1.chrM + 0 2 id 200082 score 1200 ali 2 qDup 0 type top
+ fill 2 2 1.chr10 - 1 2 id 200019 score 7775 ali 2 qDup 0 type top
+ fill 4 1 1.chrM + 4 1 id 200082 score 600 ali 1 qDup 0 type top
+net 1.Z 150
+ fill 0 17 1.ctg|7 - 328 17 id 200097 score 1803 ali 17 qDup 0 type top
+ fill 18 38 1.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk - 0 3 id 200045 score 2147483648 ali 3 qDup 0 type top
+  gap 17 1 1.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk - 3 0
+   fill 17 1 1.ctg|7 - 327 1 id 200097 score 106 ali 1 qDup 0 type nonSyn
+  gap 18 5 1.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk - 3 0
+   fill 18 5 1.ctg|7 - 322 5 id 200097 score 530 ali 5 qDup 0 type nonSyn
+  gap 23 30 1.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk - 3 0
+   fill 23 30 1.ctg|7 - 266 56 id 200097 score 3183 ali 30 qDup 0 type nonSyn
+ fill 56 13 1.ctg|7 - 0 263 id 200097 score 1379 ali 13 qDup 1 type top
+  gap 69 1 1.ctg|7 - 0 0
+   fill 69 1 1.a - 783 1 id 200086 score 108 ali 1 qDup 0 type nonSyn
+ fill 70 14 1.a - 769 14 id 200086 score 1507 ali 14 qDup 0 type top
+  gap 84 1 1.a - 769 0
+net 2.qA 5
+ fill 3 2 2.chr1 + 150 2 id 300033 score 8538 ali 2 qDup 0 type top
+net 2.Scaf|x:9 3
+ fill 0 1 2.chr10 - 0 1 id 300042 score 4161 ali 1 qDup 0 type top
+ fill 2 1 2.chr10 + 244 1 id 300062 score 137 ali 1 qDup 0 type top
+net 2.q.B-2 800
+ fill 244 124 2.chr10 + 276 124 id 300088 score 2159 ali 124 qDup 0 type top
+ fill 774 26 2.chr1 - 0 28 id 300083 score 792191 ali 26 qDup 0 type top
+net 3.qA 400
+ fill 27 1 3.X - 2 1 id 400082 score 8136 ali 1 qDup 0 type top
+ fill 325 10 3.HLA:A*01 + 0 5 id 400086 score 2700 ali 4 qDup 1 type top
+  gap 320 5 3.HLA:A*01 + 0 0
+  gap 329 1 3.HLA:A*01 + 5 0
+  gap 330 5 3.HLA:A*01 + 5 0
+  gap 335 1 3.HLA:A*01 + 5 0
+ fill 359 1 3.ctg|7 + 17 1 id 400063 score 7966 ali 1 qDup 0 type top
+net 3.q.B-2 800
+ fill 3 1 3.HLA:A*01 + 3 1 id 400084 score 533 ali 1 qDup 1 type top
+ fill 18 306 3.chr1 - 56 86 id 400023 score 2147483648 ali 83 qDup 0 type top
+  gap 50 100 3.chr1 - 107 2
+   fill 98 1 3.chr1 - 108 1 id 400070 score 765549 ali 1 qOver 1 qFar 0 qDup 0 type syn
+  gap 174 99 3.chr1 - 83 0
+  gap 299 24 3.chr1 - 57 0
+ fill 651 149 3.ctg|7 - 0 125 id 400032 score 3 ali 124 qDup 0 type top
+  gap 677 24 3.ctg|7 - 99 0
+  gap 782 1 3.ctg|7 - 17 1
+net 4.q.B-2 800
+ fill 13 25 4.a - 763 24 id 500055 score 150 ali 24 qDup 0 type top
+  gap 14 1 4.a - 786 0
+ fill 43 5 4.ctg|7 - 0 5 id 500050 score 855984 ali 5 qDup 0 type top
+  gap 38 5 4.ctg|7 - 5 0
+   fill 38 5 4.a - 758 5 id 500055 score 31 ali 5 qDup 0 type nonSyn
+  gap 48 30 4.ctg|7 - 0 0
+   fill 48 30 4.a - 723 30 id 500055 score 187 ali 30 qDup 0 type nonSyn
+ fill 78 68 4.a - 655 68 id 500055 score 424 ali 68 qDup 0 type top
+ fill 147 17 4.chr10 - 69 17 id 500032 score 2076 ali 17 qDup 0 type top
+  gap 146 1 4.chr10 - 86 1
+   fill 146 1 4.a - 654 1 id 500055 score 6 ali 1 qDup 0 type nonSyn
+ fill 164 1 4.X - 2 1 id 500042 score 3000000000 ali 1 qDup 0 type top
+ fill 165 14 4.chr10 - 53 15 id 500032 score 1710 ali 14 qDup 0 type top
+ fill 179 621 4.a - 0 622 id 500055 score 2463 ali 395 qDup 0 type top
+  gap 291 2 4.a - 486 0
+  gap 293 1 4.a - 486 0
+  gap 294 21 4.a - 486 0
+  gap 422 100 4.a - 278 0
+  gap 647 102 4.a - 151 0
+net bordersq 400
+ fill 10 40 borders + 10 140 id 46 score 9000 ali 40 qDup 70 type top
+ fill 115 90 borders + 70 90 id 47 score 552 ali 20 qDup 50 type top
+  gap 125 70 borders + 80 70
+   fill 150 45 borders + 50 45 id 48 score 18 ali 35 qOver 15 qFar 0 qDup 45 type syn
+    gap 170 10 borders + 70 10
+ fill 205 145 borders + 105 145 id 48 score 58 ali 115 qDup 25 type top
+  gap 230 30 borders + 130 30

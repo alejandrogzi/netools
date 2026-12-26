@@ -313,6 +313,95 @@ fn convert_is_net_to_axt_axt_sort_and_axt_to_maf() {
     assert!(paf.lines().count() > 30 && !paf.contains("cg:Z:\t") && !paf.contains("cg:Z:\n"));
 }
 
+/// BED comes from the NET alone.
+#[test]
+fn convert_to_bed_is_net_to_bed() {
+    let to_bed = |net: &str, more: &[&str], answer: &str| {
+        same(&[&["convert", net, "--to", "bed"], more].concat(), answer);
+    };
+    let net = fixture("noted.net");
+    to_bed(&net, &[], "net.bed");
+    to_bed(&net, &["--max-gap", "20"], "net.gap20.bed");
+    let both = ["--max-gap", "5", "--min-fill", "30"];
+    to_bed(&fixture("q.syntenic.net"), &both, "q.gap5.fill30.bed");
+
+    // Gaps that reach out of a fill, have no bases, or lie over each other; and a gap at
+    // the top with a fill in it: the depth decides, not the word.
+    let folder = Folder::new();
+    let net = folder.0.join("in.net");
+    std::fs::write(
+        &net,
+        "net r 1000\n fill 10 50 q + 20 90 id 1\n  gap 5 10 q + 40 10\n  gap 20 0 q + 40 10\n   \
+         fill 20 0 z + 1 0 id 9\n  gap 30 10 q + 1 1\n   fill 32 7 y - 1 1 id 2\n    gap 33 3 y - 1 1\n  \
+         gap 35 25 q + 1 1\n#x\n gap 100 9 w + 1 1\n  fill 102 3 v + 1 1 id 4\nnet s 9\n",
+    )
+    .unwrap();
+    let convert = ["convert", net.to_str().unwrap(), "--to", "bed"];
+    for (more, answer) in [
+        (
+            "",
+            "10-60 5-15 20-20 20-20 30-40 32-39 33-36 35-60 100-109 102-105",
+        ),
+        (
+            "--max-gap 0",
+            "10-5q 15-20q 20-20z 20-30q 32-33y 36-39y 40-35q 60-60q 100-102w 105-109w",
+        ),
+        (
+            "--max-gap 10",
+            "10-5q 20-20z 15-30q 32-39y 40-35q 60-60q 100-109w",
+        ),
+        ("--min-fill 8", "10-60q 100-109w"),
+        (
+            "--min-fill 7 --max-gap 3",
+            "10-5q 15-30q 32-33y 36-39y 40-35q 60-60q 100-102w 105-109w",
+        ),
+    ] {
+        let more: Vec<&str> = more.split_whitespace().collect();
+        let bed = output(&[&convert, &more[..]].concat());
+        let lines = bed.lines().map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            assert!(fields[0] == "r" && fields.len() == if more.is_empty() { 3 } else { 4 });
+            format!(
+                "{}-{}{}",
+                fields[1],
+                fields[2],
+                fields.get(3).unwrap_or(&"")
+            )
+        });
+        assert_eq!(lines.collect::<Vec<_>>().join(" "), answer, "{more:?}");
+    }
+
+    // What the other formats need is needed there, and is wrong here.
+    let run = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_netools"))
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let [net, chain, r, q] = ["noted.net", "in.chain", "r.2bit", "q.2bit"].map(fixture);
+    let genomes = ["-r", &r, "-q", &q];
+    for (args, problem) in [
+        (vec!["--to", "maf", "-r", &r, "-q", &q], "<CHAIN>"),
+        (vec![&chain, "--to", "axt", "-r", &r], "--query"),
+        (vec!["--to", "bed", "--sort"], "the NET alone"),
+        (
+            [&[&chain, "--to", "bed"], &genomes[..]].concat(),
+            "the NET alone",
+        ),
+        (
+            [&[&chain, "--to", "paf", "--min-fill", "1"], &genomes[..]].concat(),
+            "for BED",
+        ),
+    ] {
+        let (ok, error) = run(&[&["convert", net.as_str()], &args[..]].concat());
+        assert!(!ok && error.contains(problem), "{args:?}: {error}");
+    }
+}
+
 /// The sequences of a FASTA file.
 fn fasta(name: &str) -> HashMap<String, String> {
     let text = std::fs::read_to_string(fixture(name)).unwrap();

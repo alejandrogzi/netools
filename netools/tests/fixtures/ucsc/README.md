@@ -22,6 +22,9 @@ netToAxt -noSplit noted.net in.chain r.2bit q.2bit net.nosplit.axt
 netToAxt -maxGap=20 noted.net in.chain r.2bit q.2bit net.gap20.axt
 axtSort net.axt net.sorted.axt
 axtToMaf -tPrefix=ref. -qPrefix=qry. net.sorted.axt r.sizes q.sizes net.maf
+netToBed noted.net net.bed
+netToBed -maxGap=20 noted.net net.gap20.bed
+netToBed -maxGap=5 -minFill=30 q.syntenic.net q.gap5.fill30.bed
 ```
 
 The files of the reciprocal best come from the commands of `doRecipBest.pl`:

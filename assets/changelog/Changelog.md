@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   one step.
 - **`netools convert`** — the alignments of a NET as axt, MAF (`netToAxt`,
   `axtSort`, `axtToMaf`) or PAF, with gaps placed as `paffy left_align --canonical`
-  places them if asked.
+  places them if asked. `--to bed` writes what `netToBed` writes, from the NET alone;
+  in the library `NetRef::write_bed`.
 - Feature `align` with the library functions behind these commands.
 - `FieldOrder::Ucsc` for the writer, and `Reader::comments`.
 

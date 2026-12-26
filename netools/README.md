@@ -260,11 +260,12 @@ netools rbest hg38.mm39.subset.chain --reference-2bit hg38.2bit --query-2bit mm3
   --reference-net hg38.mm39.rbest.net --reference-chain hg38.mm39.rbest.chain
 netools convert hg38.mm39.net hg38.mm39.all.chain --to maf -r hg38.2bit -q mm39.2bit \
   --reference-prefix hg38. --query-prefix mm39. -o hg38.mm39.sing.maf
+netools convert hg38.mm39.net --to bed --max-gap 100 -o hg38.mm39.bed
 ```
 
 `syntenic`, `subset`, `rbest` and `convert` write the same bytes as UCSC's
-`netSyntenic`, `netChainSubset`, `doRecipBest.pl` and `netToAxt | axtSort |
-axtToMaf`. The `over.chain` files that UCSC publishes are not the output of `subset`
+`netSyntenic`, `netChainSubset`, `doRecipBest.pl`, `netToAxt | axtSort | axtToMaf`
+and `netToBed`. The `over.chain` files that UCSC publishes are not the output of `subset`
 but of `chainStitchId` after it, which joins the parts of a chain again; `rbest`
 takes both. Chains with blocks of 0 bases give the NETs that `chainNet` makes of them;
 where it ends with a failed assertion, `net` and `rbest` end with an error.

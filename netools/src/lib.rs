@@ -62,6 +62,11 @@ pub use crate::algorithms::{
     AlignmentSpan, AlignmentSpanIndex, ChainOccurrence, FillContext, NestedFillGapContext,
     NetPredicate, Stats, TreeFilterPolicy, annotate_synteny,
 };
+#[cfg(feature = "write")]
+pub use crate::io::{
+    BedOptions, Compression, FieldOrder, FileSink, IndentationStyle, NetLike, NodeLike, Writer,
+    WriterOptions,
+};
 pub use crate::io::{
     ByteSlice, NetEvent, NetIter, NetRef, NodeRef, OwnedAttributes, OwnedNodeRecord, PreorderIter,
     Reader, ReaderOptions, ReaderOptionsBuilder, StreamingNets, StreamingReader, comment_lines,
@@ -69,10 +74,6 @@ pub use crate::io::{
 #[cfg(feature = "index")]
 pub use crate::io::{
     ChainIdIndex, IndexedInterval, NetIndex, NetSpan, NodeLocation, ReferenceIntervalIndex,
-};
-#[cfg(feature = "write")]
-pub use crate::io::{
-    Compression, FieldOrder, FileSink, IndentationStyle, NetLike, NodeLike, Writer, WriterOptions,
 };
 pub use crate::model::{
     AttributeMask, AttributeView, ChainId, Coord, KnownAttr, Net, NetId, NetRange, NetType,

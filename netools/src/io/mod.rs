@@ -8,6 +8,8 @@ pub mod reader;
 pub(crate) mod storage;
 pub mod streaming;
 
+#[cfg(feature = "write")]
+pub mod bed;
 #[cfg(feature = "index")]
 pub mod index;
 #[cfg(feature = "write")]
@@ -25,6 +27,8 @@ pub use index::{
     ChainIdIndex, IndexedInterval, NetIndex, NetSpan, NodeLocation, ReferenceIntervalIndex,
 };
 
+#[cfg(feature = "write")]
+pub use bed::BedOptions;
 #[cfg(feature = "write")]
 pub use writer::{
     Compression, FieldOrder, FileSink, IndentationStyle, NetLike, NodeLike, Writer, WriterOptions,

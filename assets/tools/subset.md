@@ -8,7 +8,8 @@ Cut chains to the parts that a NET uses. The output is that of UCSC's
 ```text
 netools subset <NET> <CHAIN> [-o <OUTPUT>] [--split-on-insert] [--whole-chains]
                [--type <TYPE>] [--skip-missing] [--gap-out <PATH>]
-               [--net-info <PATH> [--rbest-net <NET>]]
+               [--net-info <PATH> [--rbest-net <NET> |
+                                   --rbest-chains <CHAIN> [--split-on-rbest]]]
 ```
 
 The chains may be in any order. Only those that the NET uses are kept in memory.
@@ -23,7 +24,9 @@ The chains may be in any order. Only those that the NET uses are kept in memory.
 | `--skip-missing` | `-skipMissing` | Leave out fills whose chain is not in the file. Without this they are an error. |
 | `--gap-out` | `-gapOut` | Write the gaps of the chains to a file. |
 | `--net-info` | | Write what the NET says of each output chain: see below. |
-| `--rbest-net` | | The reciprocal best NET, to fill the column `is_rbest`. |
+| `--rbest-chains` | | The reciprocal best chains, to fill the column `is_rbest` exactly. |
+| `--split-on-rbest` | | Cut the output chains where they enter or leave the reciprocal best chains. |
+| `--rbest-net` | | The reciprocal best NET, to fill the column `is_rbest` by the ranges of its fills. |
 
 A fill on another reference sequence than its chain, or without a block of it, is an
 error: the NET was not made from these chains.
@@ -39,23 +42,44 @@ line for each chain of the output, in its order:
 | `id` | its id |
 | `net_level` | 1 for a fill at the top, 2 for one in a gap of that, and so on |
 | `syn_class` | `top`, `syn`, `inv`, `nonSyn`, or `.` if the NET has no types |
-| `is_rbest` | 1 if all its blocks lie in the ranges of fills of the same chain in the reciprocal best NET, else 0; `.` without `--rbest-net` |
+| `is_rbest` | 1 for a chain of the reciprocal best, else 0: see below; `.` without `--rbest-chains` or `--rbest-net` |
 | `fill_score` | score of the whole fill |
 
 `chaintools convert --to table --layer net` (chaintools 0.0.15) takes both files.
 
-`is_rbest` is not the content of the reciprocal best chains: the range of a fill
-includes its gaps, and an output chain has the flag as a whole. For hg38 and mm39
-0.42 % of the flagged bases are not in the reciprocal best chains, and 0.33 % of the
-bases of these are not flagged. For the reciprocal best alignments themselves, take
-their own NET and chains: see the examples.
+### `is_rbest`
+
+| Options | 1 if |
+|---|---|
+| `--rbest-chains` | the reciprocal best chains align all pairs of bases that the output chain aligns |
+| `--rbest-chains`, `--split-on-rbest` | the same, and no output chain is of both kinds |
+| `--rbest-net` | all blocks of the output chain lie in the ranges of fills of the same chain in that NET |
+
+With `--split-on-rbest` the output chains with a 1 align the same pairs of bases as
+the reciprocal best chains, no more and no less. In a chain table made from them,
+`WHERE is_rbest` is the reciprocal best. The price is more and shorter chains, and an
+alignment made from them (axt, MAF, PAF) ends at each cut.
+
+`--rbest-net` is an approximation: the range of a fill includes its gaps. For hg38
+and mm39, all with `--split-on-insert`:
+
+| | output chains | bases with a 1 | not in the reciprocal best chains | missing |
+|---|---:|---:|---:|---:|
+| `--rbest-chains --split-on-rbest` | 371,374 | 891,660,271 | 0 | 0 |
+| `--rbest-chains` | 127,734 | 887,126,814 | 0 | 4,533,457 |
+| `--rbest-net` | 127,734 | 892,495,238 | 3,768,781 | 2,933,814 |
+
+The reciprocal best chains must come from the same chains as the NET, with their ids:
+`netools rbest --reference-chain` or `doRecipBest.pl`. If some of their bases are in
+no output chain there is a warning.
 
 ## Examples
 
 ```sh
 netools subset hg38.mm39.net hg38.mm39.all.chain.gz -o hg38.mm39.subset.chain
 netools subset hg38.mm39.net hg38.mm39.all.chain.gz --split-on-insert \
-  --rbest-net hg38.mm39.rbest.net --net-info net.tsv -o net.chain
+  --rbest-chains hg38.mm39.rbest.chain --split-on-rbest \
+  --net-info net.tsv -o net.chain
 # the reciprocal best alignments alone
 netools subset hg38.mm39.rbest.net hg38.mm39.rbest.chain --split-on-insert \
   --net-info rbest.tsv -o rbest.chain

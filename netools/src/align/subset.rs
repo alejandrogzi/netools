@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use super::chain::{ChainSet, PlacedChain};
+use super::chain::{ChainSet, PlacedBlock, PlacedChain, Side};
 use crate::chainnet::{ChainNetError, Result};
 use crate::io::reader::{NetRef, NodeRef, comment_lines};
 use crate::model::NetTypeKind;
@@ -155,10 +155,98 @@ impl ChainSet {
         let part = self.chains()[number].clip(piece.stretch.clone());
         Ok(part.expect("a block reaches into the piece"))
     }
+
+    /// Cuts a piece of a section into runs whose pairs of aligned bases are all
+    /// in `best`, or all not in it. A pair is in `best` if its chain with the same
+    /// id aligns the same two bases.
+    ///
+    /// A piece that is all of one kind stays as it is.
+    pub fn runs(&self, piece: &Piece, reference_name: &[u8], best: &ChainSet) -> Result<Vec<Run>> {
+        let part = self.cut(piece, reference_name)?;
+        let mut runs: Vec<Run> = Vec::new();
+        for (stretch, held) in best.held(&part) {
+            let bases = u64::from(stretch.end - stretch.start);
+            match runs.last_mut() {
+                Some(run) if run.held == held => {
+                    run.piece.stretch.end = stretch.end;
+                    run.bases += bases;
+                }
+                _ => runs.push(Run {
+                    piece: Piece {
+                        stretch,
+                        ..piece.clone()
+                    },
+                    held,
+                    bases,
+                }),
+            }
+        }
+        if runs.is_empty() {
+            // Only blocks without a base.
+            runs.push(Run {
+                piece: piece.clone(),
+                held: false,
+                bases: 0,
+            });
+        }
+        if let [run] = runs.as_mut_slice() {
+            run.piece.stretch = piece.stretch.clone();
+        }
+        Ok(runs)
+    }
+
+    /// The blocks of a chain, cut where the chain with the same id here begins or
+    /// ceases to align the same pairs of bases, each with whether it does.
+    fn held(&self, chain: &PlacedChain) -> Vec<(Range<u32>, bool)> {
+        let place = |side: &Side| (side.name.clone(), side.strand);
+        let same = |other: &&PlacedChain| {
+            place(&other.reference) == place(&chain.reference)
+                && place(&other.query) == place(&chain.query)
+        };
+        let others = self.get(chain.id).filter(same);
+        let others = others.map_or(&[][..], |other| &other.blocks);
+        let mut n = others.partition_point(|b| b.reference + b.size <= chain.reference.range.start);
+        let mut held = Vec::new();
+        for block in &chain.blocks {
+            let (mut at, end) = (block.reference, block.reference + block.size);
+            while at < end {
+                while others.get(n).is_some_and(|b| b.reference + b.size <= at) {
+                    n += 1;
+                }
+                let (to, is_held) = match others.get(n) {
+                    Some(b) if b.reference <= at => {
+                        let diagonal =
+                            |b: &PlacedBlock| i64::from(b.query) - i64::from(b.reference);
+                        (b.reference + b.size, diagonal(b) == diagonal(block))
+                    }
+                    Some(b) => (b.reference, false),
+                    None => (end, false),
+                };
+                let to = to.min(end);
+                held.push((at..to, is_held));
+                at = to;
+            }
+        }
+        held
+    }
+}
+
+/// A part of a [`Piece`] whose aligned bases are all in other chains, or all not.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Run {
+    /// The part, as a piece of its own.
+    pub piece: Piece,
+    /// Whether its pairs of bases are in the other chains.
+    pub held: bool,
+    /// How many pairs it has.
+    pub bases: u64,
 }
 
 /// The parts of the reference that a NET gives to each chain, to ask whether a
 /// piece of another NET is among them.
+///
+/// The range of a fill includes its gaps, so this is not whether the chains of that
+/// NET align the same bases: [`ChainSet::runs`] tells that.
 #[derive(Debug, Default)]
 pub struct Territory {
     /// Sorted by start for each chain; the fills of one chain never overlap.

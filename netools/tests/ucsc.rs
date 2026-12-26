@@ -414,6 +414,179 @@ fn net_info_tells_of_every_chain() {
     assert!(lines.lines().filter(rows).count() > 60);
 }
 
+/// The pairs of aligned bases of each chain of a file.
+fn pairs(chains: &str) -> Vec<HashSet<String>> {
+    let mut all: Vec<HashSet<String>> = Vec::new();
+    let (mut names, mut at) = (String::new(), [0_u64; 2]);
+    for line in chains.lines().filter(|line| !line.starts_with('#')) {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        if let ["chain", _, r, _, _, r_start, _, q, _, strand, q_start, ..] = fields[..] {
+            names = format!("{r} {q} {strand}");
+            at = [r_start, q_start].map(|start| start.parse().unwrap());
+            all.push(HashSet::new());
+            continue;
+        }
+        let sizes: Vec<u64> = fields.iter().map(|size| size.parse().unwrap()).collect();
+        if let Some(&size) = sizes.first() {
+            let pairs = (0..size).map(|n| format!("{names} {} {}", at[0] + n, at[1] + n));
+            all.last_mut().unwrap().extend(pairs);
+            for (at, gap) in at.iter_mut().zip(sizes.get(1..).unwrap_or(&[]).iter()) {
+                *at += size + gap;
+            }
+        }
+    }
+    all
+}
+
+/// With the reciprocal best chains the column is_rbest is about bases: what
+/// `--split-on-rbest` flags aligns the pairs that they do, no more and no less.
+#[test]
+fn is_rbest_selects_the_reciprocal_best_chains() {
+    let folder = Folder::new();
+    let info = folder.0.join("info.tsv");
+    let info = info.to_str().unwrap();
+    let flags = || -> Vec<bool> {
+        let lines = std::fs::read_to_string(info).unwrap();
+        let rows = lines.lines().filter(|line| !line.starts_with('#'));
+        rows.enumerate()
+            .map(|(n, line)| {
+                let fields: Vec<&str> = line.split('\t').collect();
+                assert!(fields.len() == 6 && fields[0] == n.to_string(), "{line}");
+                fields[4] == "1"
+            })
+            .collect()
+    };
+    for (set, net) in [("", "noted.net"), ("crowded/", "syntenic.net")] {
+        let file = |name: &str| fixture(&format!("{set}{name}"));
+        let (net, chain, best) = (file(net), file("in.chain"), file("rbest.ref.chain"));
+        let subset = ["subset", &net, &chain, "--split-on-insert"];
+        let plain = output(&subset);
+        let wanted = pairs(&std::fs::read_to_string(&best).unwrap());
+        let wanted: HashSet<String> = wanted.into_iter().flatten().collect();
+        let exact = ["--net-info", info, "--rbest-chains", &best];
+
+        // The parts stay; one is flagged if all of its pairs are there.
+        let chains = output(&[&subset, &exact[..]].concat());
+        assert!(chains == plain);
+        let whole = flags();
+        let parts = pairs(&chains);
+        assert!(
+            whole.iter().eq(&parts
+                .iter()
+                .map(|part| part.is_subset(&wanted))
+                .collect::<Vec<_>>())
+        );
+
+        // Cut, but only where a part is of both kinds: the others are as before.
+        let chains = output(&[&subset, &exact[..], &["--split-on-rbest"]].concat());
+        let runs = pairs(&chains);
+        let cut = flags();
+        assert!(runs.len() == cut.len() && runs.iter().all(|run| !run.is_empty()));
+        let of = |kind: bool| {
+            let runs = runs
+                .iter()
+                .zip(&cut)
+                .filter(move |(_, flag)| **flag == kind);
+            runs.flat_map(|(run, _)| run)
+        };
+        assert!(of(true).count() == wanted.len() && of(true).all(|pair| wanted.contains(pair)));
+        assert!(of(false).all(|pair| !wanted.contains(pair)));
+        let (before, after) = (parts.iter().flatten(), runs.iter().flatten());
+        assert!(before.clone().count() == after.clone().count());
+        assert!(before.collect::<HashSet<_>>() == after.collect::<HashSet<_>>());
+        let mut mixed = 0;
+        for (part, text) in parts.iter().zip(plain.split_inclusive("\n\n")) {
+            if part.is_subset(&wanted) || part.is_disjoint(&wanted) {
+                assert!(chains.contains(text), "{text}");
+            } else {
+                mixed += 1;
+            }
+        }
+        assert!(mixed > 5 && runs.len() > parts.len() + mixed / 2);
+    }
+
+    // The same two bases: the id and one of the places are not enough.
+    let write = |name: &str, text: &str| {
+        let path = folder.0.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let chain = write("one.chain", "chain 90 r 50 + 0 30 q 60 + 0 30 1\n30\n\n");
+    let net = write(
+        "one.net",
+        "net r 50\n fill 0 30 q + 0 30 id 1 score 90 ali 30\n",
+    );
+    for (best, wanted) in [
+        ("r 50 + 5 25 q 60 + 5 25 1\n20", "0-5 0,5-25 1,25-30 0"),
+        ("r 50 + 0 30 q 60 + 0 31 1\n9 0 1\n21", "0-9 1,9-30 0"),
+        (
+            "r 50 + 0 30 q 60 + 0 30 1\n9 2 2\n0 1 1\n18",
+            "0-9 1,9-12 0,12-30 1",
+        ),
+        ("r 50 + 0 30 q 60 + 1 31 1\n30", "0-30 0"),
+        ("r 50 + 0 30 q 60 - 0 30 1\n30", "0-30 0"),
+        ("r 50 + 0 30 p 60 + 0 30 1\n30", "0-30 0"),
+        ("s 50 + 0 30 q 60 + 0 30 1\n30", "0-30 0"),
+        ("r 50 + 0 30 q 60 + 0 30 2\n30", "0-30 0"),
+    ] {
+        let best = write("best.chain", &format!("chain 90 {best}\n\n"));
+        let chains = output(&[
+            "--log-level",
+            "error",
+            "subset",
+            &net,
+            &chain,
+            "--split-on-rbest",
+            "--rbest-chains",
+            &best,
+            "--net-info",
+            info,
+        ]);
+        let headers = chains.lines().filter(|line| line.starts_with("chain "));
+        let places = headers.map(|line| {
+            let fields: Vec<&str> = line.split(' ').collect();
+            format!("{}-{}", fields[5], fields[6])
+        });
+        let runs: Vec<String> = places
+            .zip(flags())
+            .map(|(place, flag)| format!("{place} {}", u8::from(flag)))
+            .collect();
+        assert_eq!(runs.join(","), wanted, "{best}");
+    }
+
+    // Reciprocal best chains of something else.
+    let (net, chain) = (fixture("noted.net"), fixture("in.chain"));
+    let best = fixture("crowded/rbest.ref.chain");
+    let run = |more: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_netools"))
+            .args(["subset", &net, &chain])
+            .args(more)
+            .output()
+            .unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        (output.status.success(), error)
+    };
+    let (ok, warning) = run(&["--net-info", info, "--rbest-chains", &best]);
+    assert!(
+        ok && warning.contains("are in no output chain"),
+        "{warning}"
+    );
+    for wrong in [
+        &["--rbest-chains", &best][..],
+        &["--net-info", info, "--rbest-net", &net, "--split-on-rbest"],
+        &[
+            "--net-info",
+            info,
+            "--rbest-net",
+            &net,
+            "--rbest-chains",
+            &best,
+        ],
+    ] {
+        assert!(!run(wrong).0, "{wrong:?}");
+    }
+}
+
 /// A fill that ends where the next block of its chain begins, with a gap of the
 /// query alone between: the answers are those of the UCSC programs too.
 #[test]

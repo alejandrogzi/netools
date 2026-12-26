@@ -334,6 +334,9 @@ fn an_output_is_never_an_input() {
         std::os::unix::fs::symlink("in.chain", dir.join("link.chain")).unwrap();
         std::os::unix::fs::symlink("later", dir.join("to-later")).unwrap();
     }
+    // The last record is not one.
+    let broken = std::fs::read_to_string(dir.join("in.net")).unwrap() + " fill 1 2 q\n";
+    std::fs::write(dir.join("broken.net"), broken).unwrap();
     let before = files_of(&dir);
     let run = |args: &str| {
         let output = Command::new(bin())
@@ -416,6 +419,13 @@ fn an_output_is_never_an_input() {
         );
         assert!(files_of(&dir) == before, "{args} changed a file");
     }
+
+    let (ok, error) = run("syntenic broken.net -o best.net");
+    assert!(!ok && error.contains("line "), "{error}");
+    assert!(files_of(&dir) == before, "it emptied its output first");
+
+    let (ok, error) = run(&format!("rbest over.chain {sizes}"));
+    assert!(!ok && error.contains("--query-chain"), "{error}");
 
     // An output of before is written again, and a device is no file.
     std::fs::write(dir.join("out"), "old").unwrap();

@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use clap::Args as ClapArgs;
+use clap::{ArgGroup, Args as ClapArgs};
 
 use super::common::{CliResult, Ctx, Files, Output, map_input, write_ucsc};
 use super::subset::used_chains;
@@ -20,6 +20,7 @@ use crate::parallel::write_in_order;
 /// The input is the over.chain of the reference, or all chains together with the
 /// NET made from them. Everything happens in memory.
 #[derive(Debug, ClapArgs)]
+#[command(group(ArgGroup::new("outputs").required(true).multiple(true)))]
 pub struct Args {
     /// Chains, plain or gzip: those a NET uses (over.chain), or with `--net` all.
     chain: String,
@@ -55,19 +56,19 @@ pub struct Args {
     query_2bit: Option<PathBuf>,
 
     /// Output NET on the reference (`<ref>.<query>.rbest.net`).
-    #[arg(long, value_name = "PATH", required_unless_present_any = ["reference_chain", "query_net", "query_chain"])]
+    #[arg(long, value_name = "PATH", group = "outputs")]
     reference_net: Option<String>,
 
     /// Output chains on the reference (`<ref>.<query>.rbest.chain`).
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", group = "outputs")]
     reference_chain: Option<String>,
 
     /// Output NET on the query (`<query>.<ref>.rbest.net`).
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", group = "outputs")]
     query_net: Option<String>,
 
     /// Output chains on the query (`<query>.<ref>.rbest.chain`).
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", group = "outputs")]
     query_chain: Option<String>,
 }
 

@@ -40,6 +40,7 @@ byte. All of this works with chaintools 0.0.14.
   numbers itself. All commands gain, the output is the same.
 - Input from memory, standard input or gzip is no longer copied once more after it has
   been read, which halves the peak for it.
+- The smallest Rust version is written as 1.88, which 0.0.4 needed already.
 
 ### Fixed
 

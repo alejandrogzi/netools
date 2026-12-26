@@ -675,7 +675,7 @@ mod tests {
             for _ in 0..pick("|123456|123456789012345678901234", "1").len() {
                 net += &" ".repeat(depth + 1);
                 for [fill, gap, odd] in FIELDS {
-                    net += &pick(if depth % 2 == 0 { fill } else { gap }, odd);
+                    net += &pick(if depth.is_multiple_of(2) { fill } else { gap }, odd);
                 }
                 net += &pick("\n", "\r\n|\n\n|\n#d\n|\n  # e\n|");
                 depth = pick("0|1|2|3|4|5|6", "9")

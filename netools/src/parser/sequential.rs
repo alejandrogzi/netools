@@ -422,7 +422,7 @@ impl<'a, S: Sink<'a>> Doc<'a, S> {
         // id-presence rules. Alternation is decided by depth parity: roots and
         // even depths are fills, odd depths are gaps.
         if mode == ParseMode::Strict {
-            let want = if depth % 2 == 0 {
+            let want = if depth.is_multiple_of(2) {
                 NodeKind::Fill
             } else {
                 NodeKind::Gap

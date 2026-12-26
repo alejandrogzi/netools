@@ -58,7 +58,10 @@ line for each chain of the output, in its order:
 With `--split-on-rbest` the output chains with a 1 align the same pairs of bases as
 the reciprocal best chains, no more and no less. In a chain table made from them,
 `WHERE is_rbest` is the reciprocal best. The price is more and shorter chains, and an
-alignment made from them (axt, MAF, PAF) ends at each cut.
+alignment made from them (axt, MAF, PAF) ends at each cut. A gap at a cut is in
+neither chain: `chaintools query` and its projection show nothing there instead of a
+gap, for hg38 and mm39 at 13,586 places with 8.7 million bases of the reference. So
+cut only for questions about `is_rbest`, not for the table that MAF is made from.
 
 `--rbest-net` is an approximation: the range of a fill includes its gaps. For hg38
 and mm39, all with `--split-on-insert`:

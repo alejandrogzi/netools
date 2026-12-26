@@ -35,7 +35,7 @@ fn gen_node(
     max_depth: usize,
     chain: &mut u64,
 ) {
-    let is_fill = depth % 2 == 0;
+    let is_fill = depth.is_multiple_of(2);
     let indent = depth + 1;
     let ref_size = ref_end - ref_start;
     let qname = format!("q{}", rng.below(5));

@@ -231,6 +231,12 @@ fn net_is_chain_net_with_blocks_of_0_bases() {
                 "net r 300\n fill 10 160 q + 10 60 id 1 score 9000 ali 60\n  gap 40 100 q + 40 0\n   fill 110 30 q + 210 30 id 3 score 15 ali 30\n fill 170 80 q + 270 80 id 3 score 40 ali 80\nnet q 400\n fill 10 60 r + 10 160 id 1 score 9000 ali 60\n fill 150 30 r + 50 30 id 3 score 15 ali 30\n fill 180 160 r - 15 160 id 2 score 4000 ali 25\n  gap 200 45 r - 110 65\n   fill 200 45 r + 100 45 id 3 score 22 ali 45\n  gap 245 60 r - 50 60\n   fill 245 60 r + 145 60 id 3 score 30 ali 60\n  gap 305 30 r - 15 35\n   fill 305 30 r + 205 30 id 3 score 15 ali 30\n",
             ),
         ),
+        // It counts 2 bases for each of the 4 blocks to see whether that is so.
+        (
+            8,
+            "chain 9000 r 300 + 10 170 q 400 + 10 70 1\n30 100 0\n30\n\nchain 4000 r 300 + 15 175 q 400 - 60 220 2\n5 30 30\n0 60 60\n0 45 45\n20\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
+            None,
+        ),
         // But not on the NET of the query.
         (
             12,
@@ -814,11 +820,10 @@ fn is_rbest_selects_the_reciprocal_best_chains() {
         let error = String::from_utf8(output.stderr).unwrap();
         (output.status.success(), error)
     };
-    let (ok, warning) = run(&["--net-info", info, "--rbest-chains", &best]);
-    assert!(
-        ok && warning.contains("are in no output chain"),
-        "{warning}"
-    );
+    for (best, missing) in [(&best, "1587 of the 1587"), (&chain, "3022 of the 8040")] {
+        let (ok, warning) = run(&["--net-info", info, "--rbest-chains", best]);
+        assert!(ok && warning.contains(missing), "{warning}");
+    }
     for wrong in [
         &["--rbest-chains", &best][..],
         &["--net-info", info, "--rbest-net", &net, "--split-on-rbest"],

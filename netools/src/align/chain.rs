@@ -228,13 +228,22 @@ pub fn read_chains(
     bytes: &[u8],
     wanted: impl Fn(u64) -> bool + Sync,
 ) -> Result<(Vec<PlacedChain>, Vec<Vec<u8>>)> {
+    read_in_parts(bytes, 4 << 20, wanted)
+}
+
+/// Reads the text in parts of about `size` bytes, side by side.
+fn read_in_parts(
+    bytes: &[u8],
+    size: usize,
+    wanted: impl Fn(u64) -> bool + Sync,
+) -> Result<(Vec<PlacedChain>, Vec<Vec<u8>>)> {
     // A chain without an id gets the next number, so only files with ids can be
     // read in parts.
     let header = memchr::memmem::find(bytes, b"chain ").map_or(bytes, |at| &bytes[at..]);
     let header = &header[..memchr::memchr(b'\n', header).unwrap_or(header.len())];
     let fields = header.split(u8::is_ascii_whitespace);
     let has_id = fields.filter(|field| !field.is_empty()).count() >= 13;
-    let parts = split(bytes, if has_id { 4 << 20 } else { usize::MAX });
+    let parts = split(bytes, if has_id { size } else { usize::MAX });
 
     let (mut chains, mut comments) = (Vec::new(), Vec::new());
     for part in map(parts, |part| read_part(part, &wanted)) {
@@ -363,4 +372,27 @@ fn place(chain: &PlacedChain, blocks: &[Block]) -> Result<Vec<PlacedBlock>> {
         return Err(wrong("dense blocks do not end at the chain header bounds"));
     }
     Ok(placed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Files of this size are read as one part outside of this test.
+    #[test]
+    fn many_parts_give_what_one_gives() {
+        let bytes = include_bytes!("../../tests/fixtures/ucsc/in.chain");
+        let read = |size| {
+            let (chains, comments) = read_in_parts(bytes, size, |id| id % 7 != 0).unwrap();
+            let mut text = Vec::new();
+            chains.iter().for_each(|chain| chain.write_to(&mut text));
+            (chains.len(), text, comments)
+        };
+        let whole = read(usize::MAX);
+        assert!(whole.0 > 40 && whole.2.len() == 3);
+        assert!(split(bytes, 1).len() > 50 && split(bytes, 500).len() > 5);
+        for size in [1, 500] {
+            assert!(read(size) == whole, "parts of {size} bytes");
+        }
+    }
 }

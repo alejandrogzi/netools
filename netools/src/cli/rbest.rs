@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use clap::Args as ClapArgs;
 
-use super::common::{CliResult, Ctx, Output, map_input, write_ucsc};
+use super::common::{CliResult, Ctx, Files, Output, map_input, write_ucsc};
 use super::subset::used_chains;
 use crate::OwnedNet;
 use crate::align::{PlacedChain, SectionPieces, SubsetOptions, read_chains, reciprocal_best};
@@ -72,6 +72,16 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let mut files = Files::default();
+    files.input([&args.chain])?;
+    files.input(&args.net)?;
+    let sizes = [&args.reference_sizes, &args.query_sizes];
+    let genomes = [&args.reference_2bit, &args.query_2bit];
+    files.input([sizes, genomes].into_iter().flatten().flatten())?;
+    files.output("--reference-net", &args.reference_net)?;
+    files.output("--reference-chain", &args.reference_chain)?;
+    files.output("--query-net", &args.query_net)?;
+    files.output("--query-chain", &args.query_chain)?;
     let sizes = |table: &Option<PathBuf>, genome: &Option<PathBuf>| match (table, genome) {
         (Some(path), _) => SequenceSizes::from_chrom_sizes(path),
         (None, Some(path)) => SequenceSizes::from_twobit(path),
@@ -83,7 +93,9 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     let over = match &args.net {
         Some(net) => {
             let options = SubsetOptions::default();
-            let sections = map_input(net, ctx, |net, _| SectionPieces::new(&net, &options))?;
+            let sections = map_input(net, ctx, |net, text| {
+                SectionPieces::with_text(net.as_ref(), text, &options)
+            })?;
             let chains = used_chains(&args.chain, &sections)?;
             let mut over = Vec::new();
             for section in &sections {

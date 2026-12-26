@@ -1,0 +1,138 @@
+##matrix=axtChain 16 91 -114
+#one more
+# inner
+# inner
+# inner
+# inner
+# inner
+# inner
+# inner
+net a.b:7-9 950
+ fill 0 11 chr10 - 0 13 id 1487 score 9532531 ali 11
+ fill 11 111 é_1 - 42 111 id 128 score 364597 ali 111
+ fill 182 44 é_1 + 124 44 id 677 score 11011 ali 44
+ fill 226 219 chr10 + 670 61 id 1313 score 14429 ali 43
+  gap 246 175 chr10 + 690 16
+   fill 321 77 a.b:7-9 - 585 54 id 225 score 61 ali 53
+    gap 323 24 a.b:7-9 - 636 1
+  gap 422 1 chr10 + 707 0
+ fill 537 9 é_1 - 521 9 id 671 score 6785622 ali 9
+ fill 600 73 a.b:7-9 + 1314 73 id 701 score 878702 ali 73
+ fill 673 45 a.b:7-9 + 1387 45 id 275 score 5475 ali 45
+ fill 718 2 a.b:7-9 + 1329 2 id 699 score 2646 ali 2
+ fill 720 1 a.b:7-9 + 1434 1 id 275 score 122 ali 1
+ fill 721 77 a.b:7-9 + 231 76 id 739 score 5794405 ali 75
+  gap 722 2 a.b:7-9 + 232 0
+   fill 722 1 a.b:7-9 + 1331 1 id 699 score 1323 ali 1
+   fill 723 1 a.b:7-9 + 233 1 id 1137 score 3429 ali 1
+ fill 798 40 chr10 - 597 40 id 1395 score 450 ali 40
+ fill 838 72 a.b:7-9 + 240 113 id 1212 score 3153 ali 48
+  gap 841 1 a.b:7-9 + 270 1
+   fill 841 1 chr10 - 593 1 id 1395 score 11 ali 1
+  gap 843 1 a.b:7-9 + 272 0
+   fill 843 1 chr10 - 591 1 id 1395 score 11 ali 1
+  gap 847 2 a.b:7-9 + 276 0
+   fill 847 2 chr10 - 586 2 id 1395 score 22 ali 2
+  gap 851 18 a.b:7-9 + 278 29
+   fill 851 18 chr10 - 566 18 id 1395 score 202 ali 18
+  gap 871 1 a.b:7-9 + 309 6
+   fill 871 1 chr10 - 563 1 id 1395 score 11 ali 1
+  gap 903 1 a.b:7-9 + 346 1
+ fill 910 25 a.b:7-9 + 234 25 id 1137 score 85730 ali 25
+ fill 935 15 a.b:7-9 + 378 15 id 1212 score 985 ali 15
+net chrUn_KI270302v1 717
+ fill 0 4 chr10 + 96 2 id 1437 score 5790 ali 2
+  gap 1 2 chr10 + 97 0
+   fill 1 1 chr10 + 405 1 id 1148 score 3238 ali 1
+   fill 2 1 chr10 + 406 1 id 1007 score 5 ali 1
+ fill 4 65 chr10 + 408 65 id 1007 score 317 ali 65
+ fill 69 16 é_1 + 69 16 id 387 score 14 ali 16
+ fill 85 4 a.b:7-9 - 1458 4 id 143 score 40675 ali 4
+ fill 89 47 é_1 + 89 46 id 387 score 42 ali 46
+  gap 134 1 é_1 + 134 0
+ fill 137 210 chr10 - 666 117 id 485 score 388924 ali 117
+  gap 198 93 chr10 - 722 0
+   fill 202 89 a.b:7-9 + 706 89 id 1174 score 2134 ali 89
+ fill 347 16 a.b:7-9 - 11 16 id 423 score 30575 ali 16
+ fill 363 17 a.b:7-9 + 854 17 id 1174 score 408 ali 17
+ fill 381 13 chr10 + 98 13 id 1437 score 37634 ali 13
+ fill 394 4 a.b:7-9 + 0 99 id 72 score 1784465 ali 4
+ fill 398 62 chr10 + 115 62 id 1437 score 179487 ali 62
+ fill 460 101 chr10 - 208 102 id 71 score 2012343 ali 101
+ fill 561 1 a.b:7-9 - 182 1 id 480 score 9100416 ali 1
+ fill 562 12 a.b:7-9 + 341 12 id 1042 score 7408542 ali 12
+ fill 574 143 chr10 - 30 165 id 71 score 2809311 ali 141
+  gap 598 1 chr10 - 171 0
+  gap 704 1 chr10 - 43 23
+net xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49
+ fill 0 37 chr10 + 551 38 id 436 score 4986359 ali 37
+ fill 37 10 chr10 - 119 11 id 861 score 7796904 ali 10
+ fill 47 2 chr10 + 599 2 id 436 score 269533 ali 2
+net A,b;c 942
+ fill 0 21 chr10 - 52 21 id 674 score 9363302 ali 21
+ fill 21 108 chr10 - 654 108 id 307 score 705765 ali 108
+ fill 129 167 é_1 - 198 296 id 232 score 4733489 ali 37
+  gap 151 2 é_1 - 361 0
+  gap 161 1 é_1 - 210 36
+  gap 163 25 é_1 - 209 0
+  gap 190 98 é_1 - 206 0
+   fill 215 40 é_1 - 567 39 id 361 score 600125 ali 39
+    gap 252 1 é_1 - 569 0
+   fill 272 1 é_1 - 622 1 id 718 score 750029 ali 1
+   fill 276 12 a.b:7-9 - 398 12 id 681 score 70576 ali 12
+  gap 289 2 é_1 - 203 2
+   fill 289 2 a.b:7-9 - 395 2 id 681 score 11763 ali 2
+  gap 293 2 é_1 - 199 2
+   fill 293 2 a.b:7-9 - 391 2 id 681 score 11763 ali 2
+ fill 296 58 a.b:7-9 - 332 58 id 681 score 341118 ali 58
+ fill 354 25 é_1 + 0 25 id 722 score 1005764 ali 25
+ fill 379 23 chr10 + 439 52 id 330 score 4608978 ali 14
+  gap 391 9 chr10 + 488 1
+   fill 391 9 é_1 + 37 9 id 722 score 362075 ali 9
+ fill 402 93 é_1 + 48 93 id 722 score 3741442 ali 93
+ fill 495 150 a.b:7-9 - 1219 163 id 868 score 119688 ali 149
+  gap 562 1 a.b:7-9 - 1301 0
+ fill 645 297 a.b:7-9 + 837 547 id 969 score 264191 ali 190
+  gap 657 1 a.b:7-9 + 945 21
+   fill 657 1 a.b:7-9 - 1206 1 id 868 score 803 ali 1
+  gap 770 2 a.b:7-9 + 1078 0
+   fill 770 2 é_1 - 474 2 id 1307 score 824 ali 2
+  gap 784 103 a.b:7-9 + 1226 103
+   fill 784 103 é_1 - 357 105 id 1307 score 42017 ali 102
+    gap 814 1 é_1 - 429 0
+     fill 814 1 a.b:7-9 + 472 1 id 18 score 0 ali 1
+  gap 889 1 a.b:7-9 + 1331 1
+   fill 889 1 é_1 - 354 1 id 1307 score 412 ali 1
+net chrX_alt 1310
+ fill 0 2 chr10 - 338 2 id 573 score 41426 ali 2
+ fill 2 1 a.b:7-9 - 1457 1 id 933 score 42 ali 1
+ fill 16 281 chr10 + 597 186 id 366 score 7715 ali 185
+  gap 134 1 chr10 + 715 0
+  gap 137 2 chr10 + 717 0
+  gap 140 1 chr10 + 718 1
+  gap 156 92 chr10 + 734 0
+ fill 386 2 é_1 + 315 2 id 360 score 1 ali 2
+ fill 462 353 chr10 + 93 145 id 571 score 31390 ali 145
+  gap 606 208 chr10 + 237 0
+   fill 664 107 é_1 + 190 2 id 1096 score 10470 ali 2
+    gap 665 105 é_1 + 191 0
+     fill 665 17 é_1 + 191 17 id 756 score 1265 ali 17
+   fill 785 28 a.b:7-9 + 855 3 id 88 score 375 ali 3
+    gap 786 25 a.b:7-9 + 856 0
+ fill 912 14 chr10 + 550 14 id 1004 score 609119 ali 14
+ fill 926 11 a.b:7-9 + 0 13 id 134 score 825529 ali 6
+  gap 928 3 a.b:7-9 + 4 3
+   fill 928 2 chr10 + 566 2 id 1004 score 87017 ali 2
+   fill 930 1 chr10 + 568 1 id 1354 score 33 ali 1
+  gap 934 2 a.b:7-9 + 12 0
+   fill 934 2 chr10 + 572 2 id 1354 score 65 ali 2
+ fill 937 6 chr10 + 575 7 id 1354 score 195 ali 6
+ fill 998 2 chr10 + 0 2 id 1032 score 3291029 ali 2
+ fill 1034 70 a.b:7-9 + 4 179 id 453 score 636447 ali 69
+  gap 1035 1 a.b:7-9 + 5 0
+ fill 1104 176 chr10 + 253 206 id 571 score 37668 ali 174
+  gap 1188 1 chr10 + 338 0
+  gap 1277 1 chr10 + 426 31
+   fill 1277 1 é_1 + 230 1 id 756 score 74 ali 1
+ fill 1280 11 é_1 + 233 11 id 756 score 818 ali 11
+ fill 1291 19 chr10 + 552 19 id 308 score 114035 ali 19

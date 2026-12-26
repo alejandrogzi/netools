@@ -9,6 +9,7 @@ them is real. The other files are what the programs of
 ```bash
 faToTwoBit r.fa r.2bit; faToTwoBit q.fa q.2bit
 chainNet -minSpace=1 -minScore=0 in.chain r.sizes q.sizes raw.net q.raw.net
+# then three more comment lines were put into raw.net, one of them in a section
 netSyntenic raw.net syntenic.net
 netSyntenic q.raw.net q.syntenic.net
 # noted.net is syntenic.net with more comment lines, some between its fills
@@ -42,3 +43,18 @@ chainPreNet rbest.ref.chain r.sizes q.sizes stdout \
 4.0.0) made of the PAF of `netools convert --to paf`. For it the names of the
 sequences got `r.` and `q.` in front, in both FASTA files too, since paffy knows
 sequences by name alone.
+
+## `crowded`
+
+A second set of 150 random chains on sequences of 49 to 1,462 bases, so that most
+chains take bases that others have. It was chosen because these mistakes change its
+answers, and none of them changes those of the first set:
+
+- `chainPreNet` without the base on both sides of a block, on the reference alone, or
+  with the chains of `_hap` and `_alt` queries (`rbest.*`);
+- a fill with the score 0 that is written (`syntenic.net`, `rbest.*.net`);
+- the score of a part as (score x part) / whole instead of score x (part / whole).
+  The score of chain 1395 was changed to 1260 for this (`subset.chain`).
+
+The files are made with the commands above, with `syntenic.net` in the place of
+`noted.net`.

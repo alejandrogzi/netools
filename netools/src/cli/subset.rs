@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use clap::Args as ClapArgs;
 
-use super::common::{CliResult, Ctx, Output, map_input};
+use super::common::{CliResult, Ctx, Files, Output, map_input};
 use crate::align::{ChainSet, Piece, SectionPieces, SubsetOptions, Territory};
 use crate::chainnet::ChainNetError;
 use crate::parallel::write_in_order;
@@ -61,13 +61,19 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let mut files = Files::default();
+    files.input([&args.net, &args.chain])?;
+    files.input(&args.rbest_net)?;
+    files.output("--output", [&args.output])?;
+    files.output("--gap-out", &args.gap_out)?;
+    files.output("--net-info", &args.net_info)?;
     let options = SubsetOptions {
         whole_chains: args.whole_chains,
         split_on_insert: args.split_on_insert,
         net_type: args.net_type.map(String::into_bytes),
     };
     let mut sections = map_input(&args.net, ctx, |net, text| {
-        SectionPieces::with_text(&net, text, &options)
+        SectionPieces::with_text(net.as_ref(), text, &options)
     })?;
     let chains = used_chains(&args.chain, &sections)?;
     if args.skip_missing {
@@ -112,7 +118,7 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
 
     if let Some(path) = &args.net_info {
         let rbest = match &args.rbest_net {
-            Some(path) => Some(map_input(path, ctx, |net, _| Territory::new([net]))?),
+            Some(path) => Some(map_input(path, ctx, |net, _| Territory::new(net))?),
             None => None,
         };
         let rbest = rbest.map(|parts| parts.into_iter().collect::<Territory>());

@@ -7,7 +7,7 @@ use std::process::ExitCode;
 
 use clap::Args as ClapArgs;
 
-use super::common::{CliResult, Ctx, Output, read_input, write_ucsc};
+use super::common::{CliResult, Ctx, Files, Output, read_input, write_ucsc};
 use crate::NetErrorKind;
 
 /// Add synteny information to every fill (UCSC netSyntenic).
@@ -23,6 +23,9 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let mut files = Files::default();
+    files.input([&args.input])?;
+    files.output("--output", [&args.output])?;
     let mut reader = match read_input(&args.input, ctx) {
         // As in the UCSC program, nothing makes nothing.
         Err(err) if err.kind() == NetErrorKind::EmptyInput => {

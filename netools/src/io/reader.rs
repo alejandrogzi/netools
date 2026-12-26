@@ -417,14 +417,15 @@ impl ReaderOptionsBuilder {
     ///
     /// `each` gets the text of the section too, up to the next one. That of the
     /// first section begins at the start of the file. [`comment_lines`] finds the
-    /// comment lines in it, which are no part of the section itself.
+    /// comment lines in it, which are no part of the section itself. A file that has
+    /// comments and no section gives `None` with them.
     ///
     /// The results have the order of the sections. With `parallel`, as many
     /// sections are in memory as there are threads, never the whole NET.
     pub fn map_path<P: AsRef<Path>, R: Send>(
         self,
         path: P,
-        each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
+        each: impl Fn(Option<NetRef<'_>>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
         self.map_shared(open_path(path.as_ref())?, each)
     }
@@ -433,7 +434,7 @@ impl ReaderOptionsBuilder {
     pub fn map_owned_bytes<R: Send>(
         self,
         data: Vec<u8>,
-        each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
+        each: impl Fn(Option<NetRef<'_>>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
         let data = if is_gzip(&data) {
             decompress_gzip(&data)?
@@ -446,13 +447,14 @@ impl ReaderOptionsBuilder {
     fn map_shared<R: Send>(
         self,
         storage: SharedBytes,
-        each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
+        each: impl Fn(Option<NetRef<'_>>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
         let config = self.options.parser_config();
         let spans = scan_sections(storage.as_bytes());
         let Some(first) = spans.first() else {
-            // Nothing, comments, or an error that the parser can explain.
-            return NetStore::parse(storage, config, false).map(|_| Vec::new());
+            // Comments, or an error that the parser can explain.
+            NetStore::parse(storage.clone(), config, false)?;
+            return Ok(vec![each(None, storage.as_bytes())]);
         };
         if storage.len() as u64 > MAX_INPUT_LEN {
             return Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
@@ -475,7 +477,7 @@ impl ReaderOptionsBuilder {
                 id: NetId::new(0),
             };
             let from = if span.start == start { 0 } else { span.start };
-            Ok(each(net, &storage.as_bytes()[from..span.end]))
+            Ok(each(Some(net), &storage.as_bytes()[from..span.end]))
         };
         if self.options.parallel {
             crate::parallel::map(spans, one).into_iter().collect()

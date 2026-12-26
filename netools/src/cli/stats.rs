@@ -7,7 +7,7 @@ use std::fmt::Write as _;
 use std::process::ExitCode;
 
 use crate::algorithms::Stats;
-use crate::cli::common::{CliResult, Ctx, read_input, write_stdout};
+use crate::cli::common::{CliResult, Ctx, Files, read_input, write_stdout};
 
 /// Print summary statistics.
 #[derive(Debug, clap::Args)]
@@ -17,6 +17,7 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    Files::default().input([&args.input])?;
     let reader = read_input(&args.input, ctx)?;
     let stats = Stats::compute(&reader);
 

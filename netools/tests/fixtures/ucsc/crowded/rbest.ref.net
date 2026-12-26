@@ -1,0 +1,77 @@
+net a.b:7-9 950
+ fill 0 11 chr10 - 0 13 id 1487 score 9532531 ali 11 qDup 0 type top
+ fill 11 107 é_1 - 46 107 id 128 score 45985 ali 14 qDup 0 type top
+  gap 23 93 é_1 - 48 93
+ fill 211 15 é_1 + 153 15 id 677 score 3754 ali 15 qDup 0 type top
+ fill 321 77 a.b:7-9 - 585 54 id 225 score 61 ali 53 qDup 0 type top
+  gap 323 24 a.b:7-9 - 636 1
+ fill 537 9 é_1 - 521 9 id 671 score 6785622 ali 9 qDup 0 type top
+ fill 600 73 a.b:7-9 + 1314 73 id 701 score 878702 ali 73 qDup 0 type top
+ fill 673 48 a.b:7-9 + 1387 48 id 275 score 5597 ali 46 qDup 0 type top
+  gap 718 2 a.b:7-9 + 1432 2
+ fill 721 77 a.b:7-9 + 231 76 id 739 score 5794405 ali 75 qDup 0 type top
+  gap 722 2 a.b:7-9 + 232 0
+ fill 798 46 chr10 - 591 46 id 1395 score 421 ali 40 qDup 0 type top
+  gap 834 2 chr10 - 599 2
+  gap 838 3 chr10 - 594 3
+  gap 842 1 chr10 - 592 1
+ fill 869 79 a.b:7-9 + 307 84 id 1212 score 394 ali 20 qDup 0 type top
+  gap 871 1 a.b:7-9 + 309 6
+  gap 889 58 a.b:7-9 + 332 58
+net chrUn_KI270302v1 717
+ fill 1 1 chr10 + 405 1 id 1148 score 3238 ali 1 qDup 0 type top
+ fill 2 67 chr10 + 406 67 id 1007 score 313 ali 64 qDup 32 type top
+  gap 3 1 chr10 + 407 1
+  gap 35 2 chr10 + 439 2
+ fill 85 4 a.b:7-9 - 1458 4 id 143 score 40675 ali 4 qDup 0 type top
+ fill 137 21 chr10 - 762 21 id 485 score 69807 ali 21 qDup 0 type top
+ fill 202 89 a.b:7-9 + 706 89 id 1174 score 1288 ali 89 qDup 0 type top
+ fill 347 16 a.b:7-9 - 11 16 id 423 score 30575 ali 16 qDup 16 type top
+ fill 363 17 a.b:7-9 + 854 17 id 1174 score 246 ali 17 qDup 17 type top
+ fill 394 4 a.b:7-9 + 0 99 id 72 score 1784465 ali 4 qDup 16 type top
+ fill 460 101 chr10 - 208 102 id 71 score 1855964 ali 101 qDup 0 type top
+ fill 561 1 a.b:7-9 - 182 1 id 480 score 9100416 ali 1 qDup 0 type top
+ fill 562 12 a.b:7-9 + 341 12 id 1042 score 7408542 ali 12 qDup 0 type top
+ fill 574 143 chr10 - 30 165 id 71 score 2278610 ali 124 qDup 1 type top
+  gap 598 1 chr10 - 171 0
+  gap 640 8 chr10 - 122 8
+  gap 649 2 chr10 - 119 2
+  gap 697 8 chr10 - 43 30
+net xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49
+ fill 0 37 chr10 + 551 38 id 436 score 4986359 ali 37 qDup 0 type top
+ fill 37 10 chr10 - 119 11 id 861 score 7796904 ali 10 qDup 1 type top
+ fill 47 2 chr10 + 599 2 id 436 score 269533 ali 2 qDup 0 type top
+net A,b;c 942
+ fill 0 21 chr10 - 52 21 id 674 score 9363302 ali 21 qDup 0 type top
+ fill 21 108 chr10 - 654 108 id 307 score 705765 ali 108 qDup 0 type top
+ fill 129 167 é_1 - 198 296 id 232 score 4041964 ali 37 qDup 86 type top
+  gap 151 2 é_1 - 361 0
+  gap 161 1 é_1 - 210 36
+  gap 163 25 é_1 - 209 0
+  gap 190 98 é_1 - 206 0
+   fill 215 40 é_1 - 567 39 id 361 score 222793 ali 39 qOver 0 qFar 361 qDup 0 type syn
+    gap 252 1 é_1 - 569 0
+   fill 272 1 é_1 - 622 1 id 718 score 750029 ali 1 qOver 0 qFar 416 qDup 0 type syn
+   fill 276 12 a.b:7-9 - 398 12 id 681 score 71277 ali 12 qDup 0 type nonSyn
+  gap 289 2 é_1 - 203 2
+   fill 289 2 a.b:7-9 - 395 2 id 681 score 11879 ali 2 qDup 0 type nonSyn
+  gap 293 2 é_1 - 199 2
+   fill 293 2 a.b:7-9 - 391 2 id 681 score 11879 ali 2 qDup 0 type nonSyn
+ fill 296 58 a.b:7-9 - 332 58 id 681 score 273227 ali 46 qDup 0 type top
+  gap 333 12 a.b:7-9 - 341 12
+ fill 354 141 é_1 + 0 141 id 722 score 5109281 ali 127 qDup 0 type top
+  gap 379 12 é_1 + 25 12
+   fill 379 12 chr10 + 439 49 id 330 score 371330 ali 12 qDup 32 type nonSyn
+  gap 400 2 é_1 + 46 2
+   fill 400 2 chr10 + 489 2 id 330 score 61888 ali 2 qDup 0 type nonSyn
+ fill 561 84 a.b:7-9 - 1219 83 id 868 score 61439 ali 78 qDup 2 type top
+  gap 562 1 a.b:7-9 - 1301 0
+  gap 638 5 a.b:7-9 - 1221 5
+ fill 645 139 a.b:7-9 + 837 389 id 969 score 187880 ali 136 qDup 20 type top
+  gap 657 1 a.b:7-9 + 945 21
+   fill 657 1 a.b:7-9 - 1206 1 id 868 score 788 ali 1 qOver 0 qFar 240 qDup 1 type inv
+  gap 770 2 a.b:7-9 + 1078 0
+   fill 770 2 é_1 - 474 2 id 1307 score 841 ali 2 qDup 2 type nonSyn
+ fill 784 82 é_1 - 378 84 id 1307 score 34066 ali 81 qDup 84 type top
+  gap 814 1 é_1 - 429 0
+   fill 814 1 a.b:7-9 + 472 1 id 18 ali 1 qDup 0 type nonSyn

@@ -89,7 +89,7 @@ pub fn pieces(net: &NetRef<'_>, options: &SubsetOptions) -> Vec<Piece> {
 }
 
 /// The pieces of one section, or of a part of it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct SectionPieces {
     /// The reference sequence.
     pub reference_name: Vec<u8>,
@@ -110,12 +110,14 @@ impl SectionPieces {
         }
     }
 
-    /// The same with the comment lines of its text, as
-    /// [`map_path`](crate::ReaderOptionsBuilder::map_path) gives it.
-    pub fn with_text(net: &NetRef<'_>, text: &[u8], options: &SubsetOptions) -> Self {
+    /// The same with the comment lines of its text. Both are as
+    /// [`map_path`](crate::ReaderOptionsBuilder::map_path) gives them: without a
+    /// section there are only comments.
+    pub fn with_text(net: Option<&NetRef<'_>>, text: &[u8], options: &SubsetOptions) -> Self {
+        let section = net.map(|net| Self::new(net, options));
         Self {
             comments: comment_lines(text).map(<[u8]>::to_vec).collect(),
-            ..Self::new(net, options)
+            ..section.unwrap_or_default()
         }
     }
 }

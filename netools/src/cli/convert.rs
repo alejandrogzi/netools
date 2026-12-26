@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use clap::{Args as ClapArgs, ValueEnum};
 
-use super::common::{CliResult, Ctx, Output, map_input};
+use super::common::{CliResult, Ctx, Files, Output, map_input};
 use super::subset::used_chains;
 use crate::align::{Converter, Format, Genome, SectionPieces, SubsetOptions};
 
@@ -96,12 +96,16 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     if args.to != To::Paf && (args.left_align.is_some() || args.chain_id) {
         return Err("--left-align and --chain-id are for PAF".into());
     }
+    let mut files = Files::default();
+    files.input([&args.net, &args.chain])?;
+    files.input([&args.reference, &args.query])?;
+    files.output("--output", [&args.output])?;
     let options = SubsetOptions {
         split_on_insert: !args.no_split,
         ..SubsetOptions::default()
     };
     let sections = map_input(&args.net, ctx, |net, text| {
-        SectionPieces::with_text(&net, text, &options)
+        SectionPieces::with_text(net.as_ref(), text, &options)
     })?;
     let chains = used_chains(&args.chain, &sections)?;
     let (reference, query) = (Genome::open(&args.reference)?, Genome::open(&args.query)?);

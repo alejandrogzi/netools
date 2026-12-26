@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::process::ExitCode;
 
-use crate::cli::common::{CliResult, Ctx, ValidationModeArg, read_input, write_stdout};
+use crate::cli::common::{CliResult, Ctx, Files, ValidationModeArg, read_input, write_stdout};
 
 /// Validate a NET file.
 #[derive(Debug, clap::Args)]
@@ -25,6 +25,7 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    Files::default().input([&args.input])?;
     let reader = read_input(&args.input, ctx)?;
     let report = reader.validate(args.mode.into());
 

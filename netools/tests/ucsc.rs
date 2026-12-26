@@ -7,7 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -62,13 +62,16 @@ fn syntenic_is_net_syntenic() {
     same(&["syntenic", &fixture("q.raw.net")], "q.syntenic.net");
     // What is there already is counted again, not added up.
     same(&["syntenic", &fixture("syntenic.net")], "syntenic.net");
+    // Has fills with a score of 0.
+    let raw = fixture("crowded/raw.net");
+    same(&["syntenic", &raw], "crowded/syntenic.net");
 }
 
 /// Compares a file that a command wrote besides its standard output.
 #[track_caller]
 fn same_file(args: &[&str], option: &str, answer: &str) {
     let folder = Folder::new();
-    let path = folder.0.join(answer);
+    let path = folder.0.join(Path::new(answer).file_name().unwrap());
     let output = Command::new(env!("CARGO_BIN_EXE_netools"))
         .args(args)
         .args([option, path.to_str().unwrap()])
@@ -114,23 +117,31 @@ fn subset_is_net_chain_subset() {
     same(&with(&["--whole-chains"]), "subset.whole.chain");
     same(&with(&["--type", "nonSyn"]), "subset.nonSyn.chain");
     same_file(&subset, "--gap-out", "subset.gaps");
+    // Has a part with another score if it is multiplied before it is divided.
+    let [net, chain] = ["syntenic.net", "in.chain"].map(|name| fixture(&format!("crowded/{name}")));
+    same(&["subset", &net, &chain], "crowded/subset.chain");
 }
 
 #[test]
 fn rbest_is_do_recip_best() {
-    let (over, r, q) = (
-        fixture("over.chain"),
-        fixture("r.sizes"),
-        fixture("q.sizes"),
-    );
-    let rbest = ["rbest", &over, "--reference-sizes", &r, "--query-sizes", &q];
-    let (all, net) = (fixture("in.chain"), fixture("noted.net"));
-    let from_net = [&["rbest", &all, "--net", &net], &rbest[2..]].concat();
-    for args in [rbest.as_slice(), &from_net] {
-        same_file(args, "--query-net", "rbest.qry.net");
-        same_file(args, "--query-chain", "rbest.qry.chain");
-        same_file(args, "--reference-chain", "rbest.ref.chain");
-        same_file(args, "--reference-net", "rbest.ref.net");
+    // In the crowded set many chains take bases that others have, and which of them
+    // `chainPreNet` leaves out decides about the NETs.
+    for (set, net) in [("", "noted.net"), ("crowded/", "syntenic.net")] {
+        let file = |name: &str| fixture(&format!("{set}{name}"));
+        let (over, r, q) = (file("over.chain"), file("r.sizes"), file("q.sizes"));
+        let rbest = ["rbest", &over, "--reference-sizes", &r, "--query-sizes", &q];
+        let (all, net) = (file("in.chain"), file(net));
+        let from_net = [&["rbest", &all, "--net", &net], &rbest[2..]].concat();
+        for args in [rbest.as_slice(), &from_net] {
+            for (option, answer) in [
+                ("--query-net", "rbest.qry.net"),
+                ("--query-chain", "rbest.qry.chain"),
+                ("--reference-chain", "rbest.ref.chain"),
+                ("--reference-net", "rbest.ref.net"),
+            ] {
+                same_file(args, option, &format!("{set}{answer}"));
+            }
+        }
     }
 }
 
@@ -377,6 +388,18 @@ fn net_info_tells_of_every_chain() {
     assert_eq!(lines.next(), None);
     assert!(headers.len() == 82 && levels.len() == 2 && bests.len() == 2);
 
+    // Fills of other types count for the level, also if they are not taken.
+    let rows = |path: &Path| -> Vec<String> {
+        let text = std::fs::read_to_string(path).unwrap();
+        let rows = text.lines().filter(|line| line.contains("\tnonSyn\t"));
+        // All but the number of the chain in the output.
+        rows.map(|line| line.split_once('\t').unwrap().1.to_owned())
+            .collect()
+    };
+    let all = rows(&path);
+    output(&[&with_rbest, &["--type", "nonSyn"][..]].concat());
+    assert!(all.len() > 5 && rows(&path) == all);
+
     // Without the best net nobody knows, and a NET without types has none.
     output(&[&subset, &[info][..]].concat());
     let lines = std::fs::read_to_string(info).unwrap();
@@ -523,6 +546,11 @@ fn nothing_in_nothing_out() {
     assert_eq!(convert("", "axt"), (true, "".into(), "".into()));
     let (_, maf, _) = convert("net r 90\n", "maf");
     assert_eq!(maf, "##maf version=1 scoring=blastz\n");
+    // Without a section `netToAxt` passes on the comments too.
+    let note = "# a note\n";
+    assert_eq!(convert(note, "axt"), (true, note.into(), "".into()));
+    let (_, noted, _) = convert(note, "maf");
+    assert_eq!(noted, maf + note);
 
     for (net, problem) in [
         ("net r 90\n fill 0 9 q - 36 9 id 2\n", "uses chain 2"),

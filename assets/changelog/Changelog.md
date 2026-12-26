@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF byte for
 byte. All of this works with chaintools 0.0.14.
 
+### Fixed
+
+- **An output that is also an input is an error now, for every command that writes a
+  file.** Before, `netools sort a.net -o a.net` ended without a message and left
+  `a.net` empty. Links and other spellings of a path count too, and so do two
+  outputs with one name.
+- An input that cannot be opened is named in the error.
+
 ---
 
 ## [0.0.4] — 2026-11-20

@@ -64,10 +64,60 @@ impl PlacedChain {
     pub fn clip(&self, stretch: Range<u32>) -> Option<PlacedChain> {
         let mut blocks = self.blocks[self.blocks_in(&stretch)].to_vec();
         trim(&mut blocks, &stretch);
-        let (first, last) = (blocks.first()?, blocks.last()?);
-        let mut part = PlacedChain {
+        if blocks.is_empty() {
+            return None;
+        }
+        let mut part = self.part(blocks, self.score);
+        if !self.is_in(&stretch) {
+            part.score = self.share(&part.reference.range);
+        }
+        Some(part)
+    }
+
+    /// What is between two cuts, of a part with these blocks: `run` begins with the
+    /// part or at a base of it, and ends with the part or where the next run begins.
+    ///
+    /// If the cut at its end is in a gap of the reference, a block of 0 bases follows
+    /// the gap. The score is for the span from its first base to its last; without a
+    /// base there is no such part.
+    pub(crate) fn between(&self, blocks: &[PlacedBlock], run: &Range<u32>) -> Option<PlacedChain> {
+        let end = |block: &PlacedBlock| block.reference + block.size;
+        // Blocks of 0 bases belong to it at the ends of the part, not at a cut.
+        let first = match blocks.first() {
+            Some(block) if block.reference < run.start => {
+                blocks.partition_point(|block| end(block) <= run.start)
+            }
+            _ => 0,
+        };
+        let last = match blocks.last() {
+            Some(block) if end(block) > run.end => {
+                blocks.partition_point(|block| block.reference < run.end)
+            }
+            _ => blocks.len(),
+        };
+        let mut kept = blocks.get(first..last)?.to_vec();
+        if run.is_empty() {
+            return None;
+        }
+        trim(&mut kept, run);
+        if let Some(next) = blocks.get(last)
+            && kept.last().is_some_and(|last| end(last) < run.end)
+        {
+            kept.push(PlacedBlock { size: 0, ..*next });
+        }
+        let mut filled = kept.iter().filter(|block| block.size > 0);
+        let first = filled.next()?;
+        let last = filled.next_back().unwrap_or(first);
+        let score = self.share(&(first.reference..end(last)));
+        Some(self.part(kept, score))
+    }
+
+    /// The part with these blocks of the chain, at least one.
+    fn part(&self, blocks: Vec<PlacedBlock>, score: i64) -> PlacedChain {
+        let (first, last) = (blocks[0], blocks[blocks.len() - 1]);
+        PlacedChain {
             id: self.id,
-            score: self.score,
+            score,
             reference: Side {
                 range: first.reference..last.reference + last.size,
                 ..self.reference.clone()
@@ -77,12 +127,13 @@ impl PlacedChain {
                 ..self.query.clone()
             },
             blocks,
-        };
-        if !self.is_in(&stretch) {
-            let share = part.reference.range.len() as f64 / self.reference.range.len() as f64;
-            part.score = (self.score as f64 * share).round_ties_even() as i64;
         }
-        Some(part)
+    }
+
+    /// The share of the score for a part with this range.
+    fn share(&self, part: &Range<u32>) -> i64 {
+        let share = part.len() as f64 / self.reference.range.len() as f64;
+        (self.score as f64 * share).round_ties_even() as i64
     }
 
     /// Which blocks reach into a stretch of the reference: blocks of 0 bases if

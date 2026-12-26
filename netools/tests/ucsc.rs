@@ -7,9 +7,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+use netools::Strand;
+use netools::align::{ChainSet, Piece, PlacedBlock, PlacedChain, Side};
 
 fn fixture(name: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -838,6 +842,251 @@ fn is_rbest_selects_the_reciprocal_best_chains() {
     ] {
         assert!(!run(wrong).0, "{wrong:?}");
     }
+}
+
+/// Where `--split-on-rbest` cuts in a gap of the reference, the part before the cut
+/// keeps the gap, so that no base between them is lost.
+#[test]
+fn a_cut_in_a_gap_of_the_reference_keeps_the_gap() {
+    let folder = Folder::new();
+    let write = |name: &str, text: &str| {
+        let path = folder.0.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    // The best chain has the first block. What its part and that of the others are.
+    for (blocks, first, second) in [
+        (
+            "40\t10\t0\n50",
+            "10 60 10 50\n40\t10\t0\n0",
+            "60 110 50 100\n50",
+        ),
+        (
+            "26\t2\t2\n72",
+            "10 38 10 38\n26\t2\t2\n0",
+            "38 110 38 110\n72",
+        ),
+        // A gap of the query alone has no base of the reference.
+        ("40\t0\t10\n50", "10 50 10 50\n40", "50 100 60 110\n50"),
+        // Blocks of 0 bases in the gap divide it.
+        (
+            "40\t5\t0\n0\t5\t3\n50",
+            "10 60 10 53\n40\t5\t0\n0\t5\t3\n0",
+            "60 110 53 103\n50",
+        ),
+        (
+            "40\t0\t3\n0\t5\t0\n50",
+            "10 55 10 53\n40\t0\t3\n0\t5\t0\n0",
+            "55 105 53 103\n50",
+        ),
+        (
+            "40\t5\t0\n0\t0\t3\n50",
+            "10 55 10 50\n40\t5\t0\n0",
+            "55 105 53 103\n50",
+        ),
+    ] {
+        for strand in ["+", "-"] {
+            let part = |of: &str, score: u32| {
+                let (range, blocks) = of.split_once('\n').unwrap();
+                let at: Vec<&str> = range.split(' ').collect();
+                let (r, q) = (at[..2].join(" "), at[2..].join(" "));
+                format!("chain {score} r 200 + {r} q 200 {strand} {q} 7\n{blocks}\n\n")
+            };
+            let end = |of: &str, n: usize| -> u32 {
+                let range = of.split('\n').next().unwrap();
+                range.split(' ').nth(n).unwrap().parse().unwrap()
+            };
+            let (r_end, q_end) = (end(second, 1), end(second, 3));
+            let all = part(&format!("10 {r_end} 10 {q_end}\n{blocks}"), 1000);
+            let size: u32 = blocks.split('\t').next().unwrap().parse().unwrap();
+            let best = part(&format!("10 {0} 10 {0}\n{size}", 10 + size), 1000);
+            let (all, best) = (write("all.chain", &all), write("best.chain", &best));
+            let r_size = r_end - 10;
+            let net = write(
+                "in.net",
+                &format!("net r 200\n fill 10 {r_size} q {strand} 10 90 id 7 score 1000 ali 90\n"),
+            );
+            let (info, gaps) = (folder.0.join("info.tsv"), folder.0.join("gaps.tsv"));
+            let chains = output(&[
+                "subset",
+                &net,
+                &all,
+                "--split-on-insert",
+                "--rbest-chains",
+                &best,
+                "--split-on-rbest",
+                "--net-info",
+                info.to_str().unwrap(),
+                "--gap-out",
+                gaps.to_str().unwrap(),
+            ]);
+            // The score is for the blocks, as it is without the gap.
+            let score = |size: u32| (1000.0 * f64::from(size) / f64::from(r_size)).round() as u32;
+            let inside = blocks.split('\n').next_back().unwrap().parse().unwrap();
+            assert_eq!(
+                chains,
+                part(first, score(size)) + &part(second, score(inside)),
+                "{blocks:?}"
+            );
+            let info = std::fs::read_to_string(info).unwrap();
+            assert!(
+                info.ends_with("\n0\t7\t1\t.\t1\t1000\n1\t7\t1\t.\t0\t1000\n"),
+                "{info}"
+            );
+            let lines = chains.lines().filter_map(|line| line.split_once('\t'));
+            let written: String = lines.map(|(_, gap)| format!("{gap}\n")).collect();
+            assert_eq!(std::fs::read_to_string(gaps).unwrap(), written);
+        }
+    }
+}
+
+/// What a chain says of each base of the reference that it spans: the base of the
+/// query that is aligned with it, or how many the query has in this gap.
+fn states(chain: &PlacedChain) -> Vec<(u32, Result<u32, u32>)> {
+    let mut all = Vec::new();
+    let next = chain.blocks.iter().skip(1).map(Some).chain([None]);
+    for (block, next) in chain.blocks.iter().zip(next) {
+        all.extend((0..block.size).map(|n| (block.reference + n, Ok(block.query + n))));
+        if let Some(next) = next {
+            let bases = next.query - (block.query + block.size);
+            let gap = block.reference + block.size..next.reference;
+            all.extend(gap.map(|at| (at, Err(bases))));
+        }
+    }
+    all
+}
+
+/// The parts that [`ChainSet::runs`] cuts say of each base what the part says that
+/// they are made from: random chains with blocks of 0 bases and gaps of all kinds.
+#[test]
+fn runs_say_of_each_base_what_the_whole_says() {
+    let mut state = 1_u64;
+    let mut random = move |below: u32| {
+        // The numbers of Knuth's MMIX.
+        state = state.wrapping_mul(6_364_136_223_846_793_005);
+        state = state.wrapping_add(1_442_695_040_888_963_407);
+        ((state >> 33) % u64::from(below)) as u32
+    };
+    let side = |name: &[u8], strand, range| Side {
+        name: name.into(),
+        size: 1000,
+        strand,
+        range,
+    };
+    // How many cuts are in a gap of the reference, and how many are not.
+    let (mut in_gap, mut others) = (0, 0);
+    for set in 0..3000 {
+        let strand = [Strand::Forward, Strand::Reverse][random(2) as usize];
+        let (mut r, mut q) = (random(9), random(9));
+        let mut blocks = Vec::new();
+        for _ in 0..1 + random(12) {
+            let size = [0, 1, 2, 5, 9][random(5) as usize];
+            blocks.push(PlacedBlock {
+                reference: r,
+                query: q,
+                size,
+            });
+            let gap = [
+                (0, 1 + random(4)),
+                (1 + random(4), 0),
+                (1 + random(4), 1 + random(4)),
+            ];
+            let (dr, dq) = gap[random(3) as usize];
+            (r, q) = (r + size + dr, q + size + dq);
+        }
+        let ends = |blocks: &[PlacedBlock]| {
+            let (first, last) = (blocks[0], blocks[blocks.len() - 1]);
+            let end = (last.reference + last.size, last.query + last.size);
+            (first.reference..end.0, first.query..end.1)
+        };
+        let chain = |blocks: Vec<PlacedBlock>| {
+            let (reference, query) = ends(&blocks);
+            PlacedChain {
+                id: 7,
+                score: 12345,
+                reference: side(b"r", Strand::Forward, reference),
+                query: side(b"q", strand, query),
+                blocks,
+            }
+        };
+        // The best chain has some stretches of these blocks, or others next to them.
+        let mut best = Vec::new();
+        for block in &blocks {
+            let (mut at, end) = (0, block.size);
+            while at < end {
+                let size = 1 + random(end - at);
+                let shift = u32::from(size > 1 && random(8) == 0);
+                if random(3) > 0 {
+                    best.push(PlacedBlock {
+                        reference: block.reference + at,
+                        query: block.query + at + shift,
+                        size: size - shift,
+                    });
+                }
+                at += size;
+            }
+        }
+        let all = chain(blocks);
+        let range = all.reference.range.clone();
+        if best.is_empty() || range.is_empty() {
+            continue;
+        }
+        let best = ChainSet::new(vec![chain(best)]).unwrap();
+        let start = (range.start + random(12)).saturating_sub(6);
+        let piece = Piece {
+            chain_id: 7,
+            stretch: start..start + 1 + random(range.len() as u32 + 6),
+            run: None,
+            net_level: 1,
+            syn_class: None,
+            fill_score: 1,
+        };
+        let chains = ChainSet::new(vec![all]).unwrap();
+        let Ok(whole) = chains.cut(&piece, b"r") else {
+            continue;
+        };
+        let runs = chains.runs(&piece, b"r", &best).unwrap();
+        let parts: Vec<PlacedChain> = runs
+            .iter()
+            .map(|run| chains.cut(&run.piece, b"r").unwrap())
+            .collect();
+        if let [part] = parts.as_slice() {
+            assert_eq!(*part, whole);
+            // Nothing is between these places.
+            let (start, end) = (whole.reference.range.start, whole.reference.range.end);
+            for (start, end) in [(start, start), (end, start)] {
+                let run = Some(Range { start, end });
+                let piece = Piece {
+                    run,
+                    ..piece.clone()
+                };
+                assert!(chains.cut(&piece, b"r").is_err());
+            }
+        }
+        let of_parts: Vec<_> = parts.iter().flat_map(states).collect();
+        assert_eq!(of_parts, states(&whole), "set {set}: {parts:?}");
+
+        let wanted: HashSet<_> = best.chains().iter().flat_map(states).collect();
+        let is_base = |state: &(u32, Result<u32, u32>)| state.1.is_ok();
+        for (run, part) in runs.iter().zip(&parts) {
+            let ranges = (part.reference.range.clone(), part.query.range.clone());
+            assert_eq!(ranges, ends(&part.blocks));
+            let bases: Vec<_> = states(part).into_iter().filter(is_base).collect();
+            assert_eq!(bases.len() as u64, run.bases);
+            assert!(bases.iter().all(|pair| wanted.contains(pair) == run.held));
+        }
+        for two in parts.windows(2) {
+            assert!(two[0].query.range.end <= two[1].query.range.start);
+            let blocks = &two[0].blocks;
+            let last = blocks[blocks.len() - 1];
+            let filled = blocks.iter().rfind(|block| block.size > 0).unwrap();
+            let gap = two[1].reference.range.start - (filled.reference + filled.size);
+            // Without a base of the reference in the gap the part ends with a base.
+            assert_eq!(last.size == 0, gap > 0);
+            *(if gap > 0 { &mut in_gap } else { &mut others }) += 1;
+        }
+    }
+    assert!(in_gap > 1000 && others > 1000, "{in_gap} {others}");
 }
 
 /// A fill that ends where the next block of its chain begins, with a gap of the

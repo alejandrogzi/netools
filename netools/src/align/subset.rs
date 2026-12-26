@@ -34,12 +34,28 @@ pub struct Piece {
     pub chain_id: u64,
     /// The stretch, or everything for whole chains.
     pub stretch: Range<u32>,
+    /// Of a [`Run`], what it has of the stretch: from its first base to that of the
+    /// next run. The first one begins and the last one ends with the chain there.
+    pub run: Option<Range<u32>>,
     /// How many fills lie around this one, itself included: 1 for the top.
     pub net_level: u16,
     /// The `type` of the fill, if it has a known one.
     pub syn_class: Option<NetTypeKind>,
     /// The score of the fill, rounded as it is printed; 0 if it has none.
     pub fill_score: i64,
+}
+
+impl Piece {
+    /// The error if its chain has no block there.
+    fn without_blocks(&self, reference_name: &[u8]) -> ChainNetError {
+        let stretch = self.run.as_ref().unwrap_or(&self.stretch);
+        ChainNetError::FillWithoutBlocks {
+            chain_id: self.chain_id,
+            sequence: reference_name.to_vec(),
+            start: stretch.start,
+            end: stretch.end,
+        }
+    }
 }
 
 /// Lists what the fills of a section take, parents before the fills in their
@@ -65,6 +81,7 @@ pub fn pieces(net: &NetRef<'_>, options: &SubsetOptions) -> Vec<Piece> {
             pieces.push(Piece {
                 chain_id,
                 stretch,
+                run: None,
                 net_level: u16::try_from(around.len()).unwrap_or(u16::MAX),
                 syn_class: net_type.and_then(|net_type| net_type.kind()),
                 fill_score: attributes
@@ -136,49 +153,52 @@ impl ChainSet {
         let chain = &self.chains()[number];
         let blocks = chain.blocks_in(&piece.stretch);
         if blocks.is_empty() || *chain.reference.name != *reference_name {
-            return Err(ChainNetError::FillWithoutBlocks {
-                chain_id: piece.chain_id,
-                sequence: reference_name.to_vec(),
-                start: piece.stretch.start,
-                end: piece.stretch.end,
-            });
+            return Err(piece.without_blocks(reference_name));
         }
         Ok((number, blocks))
     }
 
-    /// Cuts a piece of a section out of its chain.
+    /// Cuts a piece of a section out of its chain. It is trimmed to its blocks, but
+    /// a [`Run`] keeps the gap of the reference in which it ends, with a block of 0
+    /// bases after it.
     ///
     /// Fails if the chain is missing, or has no block there: then the NET was
     /// not made from these chains.
     pub fn cut(&self, piece: &Piece, reference_name: &[u8]) -> Result<PlacedChain> {
-        let (number, _) = self.find(piece, reference_name)?;
-        let part = self.chains()[number].clip(piece.stretch.clone());
-        Ok(part.expect("a block reaches into the piece"))
+        let (number, blocks) = self.find(piece, reference_name)?;
+        let chain = &self.chains()[number];
+        let part = match &piece.run {
+            Some(run) => chain.between(&chain.blocks[blocks], run),
+            None => chain.clip(piece.stretch.clone()),
+        };
+        part.ok_or_else(|| piece.without_blocks(reference_name))
     }
 
     /// Cuts a piece of a section into runs whose pairs of aligned bases are all
     /// in `best`, or all not in it. A pair is in `best` if its chain with the same
     /// id aligns the same two bases.
     ///
-    /// A piece that is all of one kind stays as it is.
+    /// A piece that is all of one kind stays as it is. If not, the runs have all of
+    /// its reference: a gap in which one ends belongs to it.
     pub fn runs(&self, piece: &Piece, reference_name: &[u8], best: &ChainSet) -> Result<Vec<Run>> {
         let part = self.cut(piece, reference_name)?;
         let mut runs: Vec<Run> = Vec::new();
+        let mut starts = Vec::new();
         for (stretch, held) in best.held(&part) {
             let bases = u64::from(stretch.end - stretch.start);
             match runs.last_mut() {
-                Some(run) if run.held == held => {
-                    run.piece.stretch.end = stretch.end;
-                    run.bases += bases;
+                Some(run) if run.held == held => run.bases += bases,
+                before => {
+                    starts.push(match before {
+                        Some(_) => stretch.start,
+                        None => part.reference.range.start,
+                    });
+                    runs.push(Run {
+                        piece: piece.clone(),
+                        held,
+                        bases,
+                    });
                 }
-                _ => runs.push(Run {
-                    piece: Piece {
-                        stretch,
-                        ..piece.clone()
-                    },
-                    held,
-                    bases,
-                }),
             }
         }
         if runs.is_empty() {
@@ -189,8 +209,13 @@ impl ChainSet {
                 bases: 0,
             });
         }
-        if let [run] = runs.as_mut_slice() {
-            run.piece.stretch = piece.stretch.clone();
+        if runs.len() > 1 {
+            // Each ends where the next one begins.
+            let mut end = part.reference.range.end;
+            for (run, start) in runs.iter_mut().zip(starts).rev() {
+                run.piece.run = Some(start..end);
+                end = start;
+            }
         }
         Ok(runs)
     }

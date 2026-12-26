@@ -17,7 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`netools subset`** — chains cut to the fills of a NET, as `netChainSubset`
   does. `--net-info` writes level, type, reciprocal best and score of the fill of
   each output chain. With `--rbest-chains` and `--split-on-rbest` the chains flagged
-  as reciprocal best align exactly the bases that the reciprocal best chains do.
+  as reciprocal best align exactly the bases that the reciprocal best chains do, and
+  a gap of the reference in which they are cut stays with the chain before it.
 - **`netools rbest`** — the reciprocal best chains and NETs of `doRecipBest.pl`, in
   one step.
 - **`netools convert`** — the alignments of a NET as axt, MAF (`netToAxt`,

@@ -27,6 +27,9 @@ fn same(args: &[&str], answer: &str) {
     for threads in ["1", "3"] {
         let output = Command::new(env!("CARGO_BIN_EXE_netools"))
             .args(["--threads", threads, "--log-level", "error"])
+            // The threads have to do with a small stack: a large one is no help if they
+            // take work from each other and nothing keeps the calls short.
+            .env("RUST_MIN_STACK", "200000")
             .args(args)
             .output()
             .unwrap();

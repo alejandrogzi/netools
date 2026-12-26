@@ -137,8 +137,11 @@ impl<'a> Converter<'a> {
         if self.format == Format::Maf {
             out.write_all(b"##maf version=1 scoring=blastz\n")?;
         }
+        // Making it needs 256 kB of the stack. Threads that wait for each other can
+        // have several groups of alignments on theirs, so it is made here.
+        let scoring = Scoring::hoxd70();
         write_in_order(&cuts, 64, out, |first, cuts, text| {
-            let mut scratch = Scratch::default();
+            let mut scratch = Scratch::new(&scoring);
             for (n, cut) in cuts.iter().enumerate() {
                 text.extend_from_slice(comments.get(&(first + n)).map_or(b"", |text| text));
                 self.write_one(first + n, cut, chains, &mut scratch, text)?;
@@ -219,7 +222,7 @@ impl<'a> Converter<'a> {
         number: usize,
         cut: &Cut,
         chains: &ChainSet,
-        scratch: &mut Scratch,
+        scratch: &mut Scratch<'_>,
         out: &mut Vec<u8>,
     ) -> Result<()> {
         let chain = &chains.chains()[cut.chain as usize];
@@ -242,7 +245,7 @@ impl<'a> Converter<'a> {
             &scratch.reference,
             &scratch.query,
         );
-        let score = aligned.score(&scratch.scoring);
+        let score = aligned.score(scratch.scoring);
         if self.format != Format::Paf {
             aligned.rows(&mut scratch.rows.0, &mut scratch.rows.1);
         }
@@ -324,8 +327,8 @@ fn strand(side: &Side) -> chaintools::Strand {
 }
 
 /// Buffers that one alignment after the other uses.
-struct Scratch {
-    scoring: Scoring,
+struct Scratch<'a> {
+    scoring: &'a Scoring,
     placed: Vec<PlacedBlock>,
     blocks: Vec<Block>,
     reference: Vec<u8>,
@@ -333,10 +336,10 @@ struct Scratch {
     rows: (Vec<u8>, Vec<u8>),
 }
 
-impl Default for Scratch {
-    fn default() -> Self {
+impl<'a> Scratch<'a> {
+    fn new(scoring: &'a Scoring) -> Self {
         Self {
-            scoring: Scoring::hoxd70(),
+            scoring,
             placed: Vec::new(),
             blocks: Vec::new(),
             reference: Vec::new(),
@@ -344,9 +347,7 @@ impl Default for Scratch {
             rows: (Vec::new(), Vec::new()),
         }
     }
-}
 
-impl Scratch {
     /// Puts the blocks of an alignment into `blocks`.
     fn take(&mut self, chain: &PlacedChain, cut: &Cut) -> Segment {
         self.placed.clear();

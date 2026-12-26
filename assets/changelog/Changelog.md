@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **`netools syntenic`** — `type`, `qOver`, `qFar` and `qDup`, as UCSC's
-  `netSyntenic` writes them, and `annotate_synteny` in the library.
+  `netSyntenic` writes them, and `annotate_synteny` in the library. `Synteny` goes from
+  text to text without building the records, for the command and for others.
 - **`netools subset`** — chains cut to the fills of a NET, as `netChainSubset`
   does. `--net-info` writes level, type, reciprocal best and score of the fill of
   each output chain. With `--rbest-chains` and `--split-on-rbest` the chains flagged
@@ -28,6 +29,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF byte for
 byte. All of this works with chaintools 0.0.14.
+
+### Changed
+
+- The parser reads the counts at the end of a record only once if the next record has
+  the same, and finds the sections without a look at every line; the writer formats
+  numbers itself. All commands gain, the output is the same.
+- Input from memory, standard input or gzip is no longer copied once more after it has
+  been read, which halves the peak for it.
 
 ### Fixed
 

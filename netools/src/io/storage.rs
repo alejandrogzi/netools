@@ -13,13 +13,18 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use crate::io::compression::{decompress_gzip, is_gzip};
 use crate::model::Span;
+use crate::parser::error::Result;
 
 /// Reference-counted backing buffer shared by every slice from one reader.
 #[derive(Clone)]
 pub(crate) enum SharedBytes {
-    /// An owned, heap-allocated buffer.
-    Owned(Arc<[u8]>),
+    /// A buffer that the caller shares.
+    Shared(Arc<[u8]>),
+    /// An owned buffer, kept as it is: a copy into an `Arc<[u8]>` would need the
+    /// memory twice.
+    Owned(Arc<Vec<u8>>),
     /// A memory-mapped file.
     #[cfg(feature = "mmap")]
     Mapped(Arc<memmap2::Mmap>),
@@ -29,13 +34,23 @@ impl SharedBytes {
     /// Construct owned storage from a byte vector.
     #[inline]
     pub(crate) fn from_vec(data: Vec<u8>) -> SharedBytes {
-        SharedBytes::Owned(Arc::from(data.into_boxed_slice()))
+        SharedBytes::Owned(Arc::new(data))
+    }
+
+    /// The same bytes, or what they are compressed from.
+    pub(crate) fn decompressed(self) -> Result<SharedBytes> {
+        if is_gzip(self.as_bytes()) {
+            decompress_gzip(self.as_bytes()).map(SharedBytes::from_vec)
+        } else {
+            Ok(self)
+        }
     }
 
     /// The backing bytes.
     #[inline]
     pub(crate) fn as_bytes(&self) -> &[u8] {
         match self {
+            SharedBytes::Shared(bytes) => bytes,
             SharedBytes::Owned(bytes) => bytes,
             #[cfg(feature = "mmap")]
             SharedBytes::Mapped(map) => map,
@@ -62,6 +77,9 @@ impl SharedBytes {
 impl fmt::Debug for SharedBytes {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            SharedBytes::Shared(bytes) => {
+                f.debug_struct("Shared").field("len", &bytes.len()).finish()
+            }
             SharedBytes::Owned(bytes) => {
                 f.debug_struct("Owned").field("len", &bytes.len()).finish()
             }

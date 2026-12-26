@@ -9,6 +9,8 @@
 //! spans into the backing buffer; nothing is copied except the reference name
 //! kept for error messages.
 
+use std::ops::Range;
+
 use crate::model::attributes::{
     ExtraAttribute, KnownAttr, NetTypeKind, NetTypeRepr, NodeAttributes,
 };
@@ -26,6 +28,7 @@ use crate::parser::error::{NetError, NetErrorKind, Result};
 
 /// The storage-agnostic output of a parse: contiguous arenas plus section
 /// descriptors. Spans are byte offsets into the shared backing buffer.
+#[derive(Default)]
 pub(crate) struct Parsed {
     pub(crate) sections: Vec<Section>,
     pub(crate) nodes: Vec<NetNode>,
@@ -33,7 +36,107 @@ pub(crate) struct Parsed {
     pub(crate) extras: Vec<ExtraAttribute>,
 }
 
+/// Takes what the parser finds in a text, in its order.
+pub(crate) trait Sink<'a> {
+    /// A comment line that begins with `#`, without its line end.
+    fn comment(&mut self, _line: &'a [u8]) {}
+
+    /// The first line of a section.
+    fn begin(&mut self, header: Header);
+
+    /// A record.
+    fn record(&mut self, found: Found<'a, '_>);
+
+    /// All records below `node` have been found: the next one has the number `end`.
+    fn close(&mut self, _node: u32, _end: u32) {}
+
+    /// The section is over: a record behind it has the number `end`.
+    fn end(&mut self, _end: u32) {}
+}
+
+/// The first line of a section.
+#[cfg_attr(not(feature = "write"), allow(dead_code))]
+pub(crate) struct Header {
+    pub(crate) name: Span,
+    pub(crate) size: Coord,
+    /// The number of the first record.
+    pub(crate) first: u32,
+    /// The line in the text, with its end.
+    pub(crate) line: Range<usize>,
+    /// Whether the line is as the writer has it.
+    pub(crate) plain: bool,
+}
+
+/// A record and its line.
+#[cfg_attr(not(feature = "write"), allow(dead_code))]
+pub(crate) struct Found<'a, 'f> {
+    /// The record; its children and siblings are not known yet.
+    pub(crate) node: NetNode,
+    pub(crate) query_name: &'a [u8],
+    /// Its optional attributes.
+    pub(crate) attributes: &'f NodeAttributes,
+    /// Its undocumented attributes.
+    pub(crate) extras: &'f [ExtraAttribute],
+    /// The number of the record, and of the one before it with the same parent.
+    pub(crate) number: u32,
+    pub(crate) sibling: u32,
+    /// The line in the text, with its end.
+    pub(crate) line: Range<usize>,
+    /// Whether the line is as the writer has it, if the record has no attributes but
+    /// the counts behind `type`: one space for each level and between two fields, no
+    /// sign or zero before a number, the counts in their order, and a plain line end.
+    pub(crate) plain: bool,
+}
+
+/// Keeps everything.
+impl<'a> Sink<'a> for Parsed {
+    fn begin(&mut self, header: Header) {
+        self.sections.push(Section {
+            reference_name: header.name,
+            reference_size: header.size,
+            node_start: header.first,
+            node_end: header.first,
+            first_root: NO_NODE,
+            root_count: 0,
+        });
+    }
+
+    #[inline]
+    fn record(&mut self, found: Found<'a, '_>) {
+        let Found {
+            mut node, number, ..
+        } = found;
+        let section = self.sections.last_mut().expect("a section");
+        if found.sibling != NO_NODE {
+            self.nodes[found.sibling as usize].next_sibling = number;
+        } else if node.parent != NO_NODE {
+            self.nodes[node.parent as usize].first_child = number;
+        } else {
+            section.first_root = number;
+        }
+        section.root_count += u32::from(node.parent == NO_NODE);
+        if !found.attributes.is_empty() {
+            node.attributes = self.attrs.len() as u32;
+            let mut attributes = *found.attributes;
+            attributes.extra.start = self.extras.len() as u32;
+            self.attrs.push(attributes);
+            self.extras.extend_from_slice(found.extras);
+        }
+        self.nodes.push(node);
+    }
+
+    #[inline]
+    fn close(&mut self, node: u32, end: u32) {
+        self.nodes[node as usize].subtree_end = end;
+    }
+
+    fn end(&mut self, end: u32) {
+        self.sections.last_mut().expect("a section").node_end = end;
+    }
+}
+
 /// One currently-open ancestor on the indentation stack.
+#[derive(Debug, Clone, Copy)]
 struct OpenLevel {
     /// Physical indentation width of this record.
     indent: usize,
@@ -47,147 +150,131 @@ struct OpenLevel {
 
 /// Parse a complete NET document (possibly many sections).
 pub(crate) fn parse_document(bytes: &[u8], config: ParserConfig) -> Result<Parsed> {
-    if bytes.is_empty() {
+    let parsed = parse_slice(bytes, 0..bytes.len(), config)?;
+    if parsed.sections.is_empty() {
+        check_not_empty(bytes)?;
+    }
+    Ok(parsed)
+}
+
+/// Checks that an input without a section has at least a comment. A record would have
+/// been an error for the parser.
+pub(crate) fn check_not_empty(bytes: &[u8]) -> Result<()> {
+    let is_blank = |b| matches!(b, b' ' | b'\t' | b'\r' | b'\n');
+    if bytes.iter().copied().all(is_blank) {
         return Err(NetError::new(NetErrorKind::EmptyInput, 0, 1, 1));
     }
-    let mut doc = Doc::new(bytes, 0, 1, config);
-    doc.run()?;
-    if doc.sections.is_empty() {
-        // No header was ever seen. If there was any non-whitespace, `run` would
-        // already have failed on the stray record; otherwise the input is
-        // effectively empty.
-        if bytes
-            .iter()
-            .all(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
-        {
-            return Err(NetError::new(NetErrorKind::EmptyInput, 0, 1, 1));
-        }
-    }
-    Ok(Parsed {
-        sections: doc.sections,
-        nodes: doc.nodes,
-        attrs: doc.attrs,
-        extras: doc.extras,
-    })
+    Ok(())
 }
 
-/// Parse a single section slice (no empty-input check).
+/// Parse a part of an input that begins with a line (no empty-input check).
 ///
-/// `base` is the slice's global byte offset and `start_line` the 1-based line
-/// number of the slice's first line, so spans and error positions are global.
+/// Spans and the positions of errors are those in the whole input.
 pub(crate) fn parse_slice(
     bytes: &[u8],
-    base: u32,
-    start_line: u64,
+    part: Range<usize>,
     config: ParserConfig,
 ) -> Result<Parsed> {
-    let mut doc = Doc::new(bytes, base, start_line, config);
-    doc.run()?;
-    Ok(Parsed {
-        sections: doc.sections,
-        nodes: doc.nodes,
-        attrs: doc.attrs,
-        extras: doc.extras,
-    })
+    Doc::new(bytes, part, config, Parsed::default()).run()
 }
 
-/// Mutable parser state for one input slice.
-struct Doc<'a> {
+/// Mutable parser state for one part of an input.
+pub(crate) struct Doc<'a, S> {
+    /// The whole input.
     bytes: &'a [u8],
-    /// Global byte offset added to every span (0 for whole-file parsing).
-    base: u32,
-    /// Line number of the first line of `bytes` (1 for whole-file parsing).
-    start_line: u64,
+    /// The part to read.
+    part: Range<usize>,
     config: ParserConfig,
-
-    nodes: Vec<NetNode>,
-    attrs: Vec<NodeAttributes>,
-    extras: Vec<ExtraAttribute>,
-    sections: Vec<Section>,
-
+    /// The records that the next one can lie in.
     stack: Vec<OpenLevel>,
-
-    sec_active: bool,
-    sec_name: Span,
-    sec_name_owned: Vec<u8>,
-    sec_size: Coord,
-    sec_node_start: u32,
-    sec_first_root: u32,
-    sec_last_root: u32,
-    sec_root_count: u32,
+    /// The name of the section, if there is one.
+    net_name: Option<&'a [u8]>,
+    /// Indentation width of the records at the top (`usize::MAX` = unset).
     root_indent: usize,
+    /// The last record at the top, or `NO_NODE`.
+    last_root: u32,
+    /// How many records there were.
+    records: u32,
+    fields: Fields,
+    sink: S,
 }
 
-impl<'a> Doc<'a> {
-    fn new(bytes: &'a [u8], base: u32, start_line: u64, config: ParserConfig) -> Doc<'a> {
-        Doc {
-            bytes,
-            base,
-            start_line,
-            config,
-            nodes: Vec::new(),
-            attrs: Vec::new(),
-            extras: Vec::new(),
-            sections: Vec::new(),
-            stack: Vec::new(),
-            sec_active: false,
-            sec_name: Span::EMPTY,
-            sec_name_owned: Vec::new(),
-            sec_size: 0,
-            sec_node_start: 0,
-            sec_first_root: NO_NODE,
-            sec_last_root: NO_NODE,
-            sec_root_count: 0,
-            root_indent: usize::MAX,
-        }
-    }
+/// The line that is read, for errors.
+#[derive(Clone, Copy)]
+struct Line<'a> {
+    net_name: Option<&'a [u8]>,
+    number: u64,
+    /// Where it begins in the input.
+    start: usize,
+}
 
-    /// Global byte offset of a token, given the line's local start and the
-    /// token's offset within the line.
+impl Line<'_> {
+    /// Where a token of the line is in the input.
     #[inline]
-    fn make_span(&self, line_abs: usize, rel_start: usize, rel_end: usize) -> Span {
-        let base = self.base as usize;
-        Span::new(
-            (base + line_abs + rel_start) as u32,
-            (base + line_abs + rel_end) as u32,
-        )
+    fn span(&self, token: (usize, usize)) -> Span {
+        Span::new((self.start + token.0) as u32, (self.start + token.1) as u32)
     }
 
     /// Build a positioned error, attaching the current net name if known.
-    fn error(
-        &self,
-        kind: NetErrorKind,
-        line_no: u64,
-        line_global_start: usize,
-        rel: usize,
-        ctx: &[u8],
-    ) -> NetError {
-        let abs = (line_global_start + rel) as u64;
-        let col = (rel + 1) as u32;
-        let mut err = NetError::new(kind, abs, line_no, col);
-        if self.sec_active {
-            err = err.with_net_name(&self.sec_name_owned);
+    #[cold]
+    fn error(&self, kind: NetErrorKind, rel: usize, ctx: &[u8]) -> NetError {
+        let abs = (self.start + rel) as u64;
+        let mut err = NetError::new(kind, abs, self.number, (rel + 1) as u32);
+        if let Some(name) = self.net_name {
+            err = err.with_net_name(name);
         }
         if !ctx.is_empty() {
             err = err.with_context(ctx);
         }
         err
     }
+}
 
-    /// Whether a line at column zero opens a new section.
-    #[inline]
-    fn is_header(line: &[u8], indent: &Indent) -> bool {
-        indent.width == 0
-            && line.len() >= 3
-            && &line[0..3] == b"net"
-            && (line.len() == 3 || matches!(line[3], b' ' | b'\t'))
+/// Whether a line at column zero opens a new section.
+#[inline]
+fn is_header(line: &[u8], indent: &Indent) -> bool {
+    indent.width == 0
+        && line.len() >= 3
+        && &line[0..3] == b"net"
+        && (line.len() == 3 || matches!(line[3], b' ' | b'\t'))
+}
+
+impl<'a, S: Sink<'a>> Doc<'a, S> {
+    /// Reads the part of `bytes`, which begins with a line. All positions are those in
+    /// `bytes`.
+    pub(crate) fn new(
+        bytes: &'a [u8],
+        part: Range<usize>,
+        config: ParserConfig,
+        sink: S,
+    ) -> Doc<'a, S> {
+        Doc {
+            bytes,
+            part,
+            config,
+            stack: Vec::new(),
+            net_name: None,
+            root_indent: usize::MAX,
+            last_root: NO_NODE,
+            records: 0,
+            fields: Fields::new(config.mode),
+            sink,
+        }
     }
 
-    /// Drive the parse over every line of `bytes`.
-    fn run(&mut self) -> Result<()> {
-        let bytes = self.bytes;
-        let mut pos = 0usize;
-        let mut line_no = self.start_line;
+    /// Drive the parse over every line of the part.
+    pub(crate) fn run(self) -> Result<S> {
+        let before = &self.bytes[..self.part.start];
+        self.run_from_line_one().map_err(|mut err| {
+            err.line += memchr::memchr_iter(b'\n', before).count() as u64;
+            err
+        })
+    }
+
+    fn run_from_line_one(mut self) -> Result<S> {
+        let bytes = &self.bytes[..self.part.end];
+        let mut pos = self.part.start;
+        let mut line_no = 1;
 
         while pos < bytes.len() {
             let (line_end, next) = match memchr::memchr(b'\n', &bytes[pos..]) {
@@ -195,238 +282,120 @@ impl<'a> Doc<'a> {
                 None => (bytes.len(), bytes.len()),
             };
             let line = strip_cr(&bytes[pos..line_end]);
-            let line_abs = pos;
-            let line_global_start = self.base as usize + line_abs;
+            let at = Line {
+                net_name: self.net_name,
+                number: line_no,
+                start: pos,
+            };
 
             if line.len() > self.config.max_line_length {
-                return Err(self.error(
-                    NetErrorKind::LineTooLong,
-                    line_no,
-                    line_global_start,
-                    0,
-                    b"",
-                ));
+                return Err(at.error(NetErrorKind::LineTooLong, 0, b""));
             }
 
             let indent = measure_indent(line);
             if indent.content_start >= line.len() {
                 // Blank line.
             } else if line[indent.content_start] == b'#' {
-                // Comment line.
-            } else if Self::is_header(line, &indent) {
-                self.start_section(line, line_abs, line_no)?;
+                if indent.width == 0 {
+                    self.sink.comment(line);
+                }
+            } else if is_header(line, &indent) {
+                self.start_section(line, pos..next, at)?;
             } else {
-                self.handle_record(line, &indent, line_abs, line_no)?;
+                self.handle_record(line, &indent, pos..next, at)?;
             }
-
             pos = next;
             line_no += 1;
         }
 
-        if self.sec_active {
+        if self.net_name.is_some() {
             self.finish_section();
         }
-        Ok(())
+        Ok(self.sink)
     }
 
     /// Open a new section from a `net <name> <size>` header.
-    fn start_section(&mut self, line: &[u8], line_abs: usize, line_no: u64) -> Result<()> {
-        if self.sec_active {
+    fn start_section(&mut self, line: &'a [u8], text: Range<usize>, at: Line<'_>) -> Result<()> {
+        if at.net_name.is_some() {
             self.finish_section();
         }
-        let line_global_start = self.base as usize + line_abs;
-
+        let missing = Line {
+            net_name: None,
+            ..at
+        };
         let mut toks = Tokens::new(line, 0);
         let _net = toks.next(); // "net", guaranteed by `is_header`.
-        let name = match toks.next() {
-            Some(t) => t,
-            None => {
-                return Err(self.error(
-                    NetErrorKind::InvalidNetHeader,
-                    line_no,
-                    line_global_start,
-                    line.len(),
-                    b"",
-                ));
-            }
+        let (Some(name), Some(size_tok)) = (toks.next(), toks.next()) else {
+            return Err(missing.error(NetErrorKind::InvalidNetHeader, line.len(), b""));
         };
-        let size_tok = match toks.next() {
-            Some(t) => t,
-            None => {
-                return Err(self.error(
-                    NetErrorKind::InvalidNetHeader,
-                    line_no,
-                    line_global_start,
-                    line.len(),
-                    b"",
-                ));
-            }
-        };
-        let size = parse_u32(&line[size_tok.0..size_tok.1]).map_err(|_| {
-            self.error(
-                NetErrorKind::InvalidNetHeader,
-                line_no,
-                line_global_start,
-                size_tok.0,
-                &line[size_tok.0..size_tok.1],
-            )
-        })?;
+        let size_bytes = &line[size_tok.0..size_tok.1];
+        let size = parse_u32(size_bytes)
+            .map_err(|_| missing.error(NetErrorKind::InvalidNetHeader, size_tok.0, size_bytes))?;
 
-        self.sec_name = self.make_span(line_abs, name.0, name.1);
-        self.sec_name_owned = line[name.0..name.1].to_vec();
-        self.sec_size = size;
-        self.sec_active = true;
-        self.sec_node_start = self.nodes.len() as u32;
-        self.sec_first_root = NO_NODE;
-        self.sec_last_root = NO_NODE;
-        self.sec_root_count = 0;
+        self.sink.begin(Header {
+            name: at.span(name),
+            size,
+            first: self.records,
+            plain: toks.next().is_none()
+                && toks.plain
+                && is_plain_number(size_bytes)
+                && text.len() == line.len() + 1,
+            line: text,
+        });
         self.root_indent = usize::MAX;
+        self.last_root = NO_NODE;
         self.stack.clear();
+        self.net_name = Some(&line[name.0..name.1]);
         Ok(())
     }
 
     /// Close the current section, finalising subtree boundaries.
     fn finish_section(&mut self) {
-        let end = self.nodes.len() as u32;
-        for lvl in self.stack.drain(..) {
-            self.nodes[lvl.node as usize].subtree_end = end;
+        let end = self.records;
+        for level in self.stack.drain(..) {
+            self.sink.close(level.node, end);
         }
-        self.sections.push(Section {
-            reference_name: self.sec_name,
-            reference_size: self.sec_size,
-            node_start: self.sec_node_start,
-            node_end: end,
-            first_root: self.sec_first_root,
-            root_count: self.sec_root_count,
-        });
-        self.sec_active = false;
+        self.sink.end(end);
     }
 
     /// Parse and attach one `fill`/`gap` record.
     fn handle_record(
         &mut self,
-        line: &[u8],
+        line: &'a [u8],
         indent: &Indent,
-        line_abs: usize,
-        line_no: u64,
+        text: Range<usize>,
+        at: Line<'_>,
     ) -> Result<()> {
         let mode = self.config.mode;
-        let line_global_start = self.base as usize + line_abs;
-
-        if !self.sec_active {
-            return Err(self.error(
+        if at.net_name.is_none() {
+            return Err(at.error(
                 NetErrorKind::MissingNetHeader,
-                line_no,
-                line_global_start,
                 indent.content_start,
                 &line[indent.content_start..],
             ));
         }
 
         if indent.has_tab && mode != ParseMode::Permissive {
-            return Err(self.error(
-                NetErrorKind::TabIndentation,
-                line_no,
-                line_global_start,
-                0,
-                b"",
-            ));
+            return Err(at.error(NetErrorKind::TabIndentation, 0, b""));
         }
 
-        // --- Fixed fields ------------------------------------------------
-        let mut toks = Tokens::new(line, indent.content_start);
-        let class = toks.next().expect("non-empty content yields a token");
-        let kind = match &line[class.0..class.1] {
-            b"fill" => NodeKind::Fill,
-            b"gap" => NodeKind::Gap,
-            _ => {
-                return Err(self.error(
-                    NetErrorKind::InvalidRecordKind,
-                    line_no,
-                    line_global_start,
-                    class.0,
-                    &line[class.0..class.1],
-                ));
-            }
-        };
-
-        let reference_start =
-            self.field_u32(line, &mut toks, line_no, line_global_start, line.len())?;
-        let reference_size =
-            self.field_u32(line, &mut toks, line_no, line_global_start, line.len())?;
-
-        let q_name_tok = self.require(&mut toks, line_no, line_global_start, line.len())?;
-        let q_name = self.make_span(line_abs, q_name_tok.0, q_name_tok.1);
-
-        let strand_tok = self.require(&mut toks, line_no, line_global_start, line.len())?;
-        let strand_bytes = &line[strand_tok.0..strand_tok.1];
-        let query_strand = if strand_bytes.len() == 1 {
-            Strand::from_byte(strand_bytes[0])
-        } else {
-            None
-        }
-        .ok_or_else(|| {
-            self.error(
-                NetErrorKind::InvalidStrand,
-                line_no,
-                line_global_start,
-                strand_tok.0,
-                strand_bytes,
-            )
-        })?;
-
-        let query_start =
-            self.field_u32(line, &mut toks, line_no, line_global_start, line.len())?;
-        let query_size = self.field_u32(line, &mut toks, line_no, line_global_start, line.len())?;
-
-        // Checked coordinate ends.
-        if reference_start.checked_add(reference_size).is_none() {
-            return Err(self.error(
-                NetErrorKind::CoordinateOverflow,
-                line_no,
-                line_global_start,
-                class.0,
-                b"",
-            ));
-        }
-        if query_start.checked_add(query_size).is_none() {
-            return Err(self.error(
-                NetErrorKind::CoordinateOverflow,
-                line_no,
-                line_global_start,
-                class.0,
-                b"",
-            ));
-        }
-
-        // --- Optional attributes ----------------------------------------
-        let attrs = self.parse_attributes(line, &mut toks, line_abs, line_no, line_global_start)?;
+        let (mut node, query_name, plain) = self.fields.read(line, indent.content_start, at)?;
 
         // --- Indentation → parent / depth -------------------------------
+        let number = self.records;
         while let Some(top) = self.stack.last() {
             if top.indent >= indent.width {
-                let popped = self.stack.pop().unwrap();
-                self.nodes[popped.node as usize].subtree_end = self.nodes.len() as u32;
+                self.sink.close(top.node, number);
+                self.stack.pop();
             } else {
                 break;
             }
         }
 
-        let (parent, depth_usize) = match self.stack.last() {
-            Some(top) => (top.node, self.stack.len()),
-            None => (NO_NODE, 0),
-        };
-
-        if depth_usize > self.config.max_depth as usize {
-            return Err(self.error(
-                NetErrorKind::ExcessiveDepth,
-                line_no,
-                line_global_start,
-                indent.content_start,
-                b"",
-            ));
+        let depth = self.stack.len();
+        if depth > self.config.max_depth as usize {
+            return Err(at.error(NetErrorKind::ExcessiveDepth, indent.content_start, b""));
         }
-        let depth = depth_usize as u16;
 
         // Strict-mode local structure: fill/gap alternation by depth and the
         // id-presence rules. Alternation is decided by depth parity: roots and
@@ -437,102 +406,45 @@ impl<'a> Doc<'a> {
             } else {
                 NodeKind::Gap
             };
-            if kind != want {
-                return Err(self.error(
-                    NetErrorKind::StructuralViolation,
-                    line_no,
-                    line_global_start,
-                    class.0,
-                    b"",
-                ));
-            }
-            let has_id = attrs.present.has(KnownAttr::ChainId);
-            if (kind == NodeKind::Fill) != has_id {
-                return Err(self.error(
-                    NetErrorKind::StructuralViolation,
-                    line_no,
-                    line_global_start,
-                    class.0,
-                    b"",
-                ));
+            let has_id = self.fields.attributes.present.has(KnownAttr::ChainId);
+            if node.kind != want || (node.kind == NodeKind::Fill) != has_id {
+                return Err(at.error(NetErrorKind::StructuralViolation, indent.content_start, b""));
             }
         }
 
-        // Indentation-consistency validation for non-permissive modes.
-        if !matches!(mode, ParseMode::Permissive) {
-            self.check_indentation(indent.width, mode, line_no, line_global_start)?;
-        } else {
-            // Still record child/root indent so canonical remaps are stable.
-            self.record_indent(indent.width);
-        }
+        self.check_indentation(indent.width, mode, at)?;
 
         // --- Commit node -------------------------------------------------
-        if self.nodes.len() >= MAX_NODES as usize {
-            return Err(self.error(
-                NetErrorKind::ExcessiveNodes,
-                line_no,
-                line_global_start,
-                0,
-                b"",
-            ));
+        if number >= MAX_NODES {
+            return Err(at.error(NetErrorKind::ExcessiveNodes, 0, b""));
         }
-        let idx = self.nodes.len() as u32;
-
-        let attr_index = if attrs.is_empty() {
-            NO_ATTRIBUTES
-        } else {
-            if self.attrs.len() >= MAX_NODES as usize {
-                return Err(self.error(
-                    NetErrorKind::ExcessiveNodes,
-                    line_no,
-                    line_global_start,
-                    0,
-                    b"",
-                ));
+        let siblings = match self.stack.last_mut() {
+            Some(top) => {
+                node.parent = top.node;
+                &mut top.last_child
             }
-            let ai = self.attrs.len() as u32;
-            self.attrs.push(attrs);
-            ai
+            None => &mut self.last_root,
         };
-
-        self.nodes.push(NetNode {
-            kind,
-            query_strand,
-            depth,
-            reference_start,
-            reference_size,
-            query_start,
-            query_size,
-            query_name: q_name,
-            parent,
-            first_child: NO_NODE,
-            next_sibling: NO_NODE,
-            subtree_end: idx + 1,
-            attributes: attr_index,
+        let sibling = std::mem::replace(siblings, number);
+        node.depth = depth as u16;
+        node.subtree_end = number + 1;
+        self.sink.record(Found {
+            node,
+            query_name,
+            attributes: &self.fields.attributes,
+            extras: &self.fields.extras,
+            number,
+            sibling,
+            plain: plain
+                && indent.width == depth + 1
+                && !indent.has_tab
+                && text.len() == line.len() + 1,
+            line: text,
         });
-
-        // --- Link topology ----------------------------------------------
-        if parent == NO_NODE {
-            if self.sec_first_root == NO_NODE {
-                self.sec_first_root = idx;
-            } else {
-                self.nodes[self.sec_last_root as usize].next_sibling = idx;
-            }
-            self.sec_last_root = idx;
-            self.sec_root_count += 1;
-        } else {
-            let last_child = self.stack.last().unwrap().last_child;
-            if last_child == NO_NODE {
-                self.nodes[parent as usize].first_child = idx;
-            } else {
-                self.nodes[last_child as usize].next_sibling = idx;
-            }
-            self.stack.last_mut().unwrap().last_child = idx;
-        }
-
+        self.records = number + 1;
         self.stack.push(OpenLevel {
             indent: indent.width,
-            node: idx,
+            node: number,
             last_child: NO_NODE,
             child_indent: usize::MAX,
         });
@@ -540,196 +452,239 @@ impl<'a> Doc<'a> {
         Ok(())
     }
 
-    /// Pull the next token, mapping absence to `TooFewFields`.
-    #[inline]
-    fn require(
-        &self,
-        toks: &mut Tokens<'_>,
-        line_no: u64,
-        lgs: usize,
-        line_len: usize,
-    ) -> Result<(usize, usize)> {
-        toks.next()
-            .ok_or_else(|| self.error(NetErrorKind::TooFewFields, line_no, lgs, line_len, b""))
+    /// Record child/root indentation, and validate it for non-permissive modes.
+    fn check_indentation(&mut self, width: usize, mode: ParseMode, at: Line<'_>) -> Result<()> {
+        let (set, wanted) = match self.stack.last_mut() {
+            Some(top) => (&mut top.child_indent, top.indent + 1),
+            None => (&mut self.root_indent, 1),
+        };
+        let first = *set == usize::MAX;
+        if first {
+            if mode == ParseMode::Strict && width != wanted {
+                return Err(at.error(NetErrorKind::InvalidIndentation, 0, b""));
+            }
+            *set = width;
+        } else if width != *set && mode != ParseMode::Permissive {
+            return Err(at.error(NetErrorKind::IndentationJump, 0, b""));
+        }
+        Ok(())
+    }
+}
+
+/// Reads the fields of a record.
+///
+/// Most records of a NET are small gaps that end alike, with counts of 0. So the text
+/// of the attributes is kept, and attributes with the same text are not read again.
+pub(crate) struct Fields {
+    mode: ParseMode,
+    /// The attributes of the record read last.
+    pub(crate) attributes: NodeAttributes,
+    /// The text they were read from, and whether it is plain; see [`Found::plain`].
+    /// Empty if they have a place in the text, which another record does not share.
+    text: Vec<u8>,
+    plain: bool,
+    /// The undocumented ones.
+    extras: Vec<ExtraAttribute>,
+}
+
+impl Fields {
+    pub(crate) fn new(mode: ParseMode) -> Self {
+        Fields {
+            mode,
+            attributes: NodeAttributes::default(),
+            text: Vec::new(),
+            plain: true,
+            extras: Vec::new(),
+        }
     }
 
-    /// Pull and parse the next `u32` fixed field.
+    /// Reads the record of a line that has been read before. Spans count from the start
+    /// of the line.
+    #[cfg(feature = "write")]
+    pub(crate) fn read_again<'a>(&mut self, line: &'a [u8]) -> Result<(NetNode, &'a [u8])> {
+        let at = Line {
+            net_name: None,
+            number: 0,
+            start: 0,
+        };
+        let (node, query_name, _) = self.read(line, measure_indent(line).content_start, at)?;
+        Ok((node, query_name))
+    }
+
+    /// Reads the record that begins at `start` of a line, and gives it with the name of
+    /// the query and whether it is plain. Its attributes are left in `attributes`.
     #[inline]
-    fn field_u32(
-        &self,
-        line: &[u8],
-        toks: &mut Tokens<'_>,
-        line_no: u64,
-        lgs: usize,
-        line_len: usize,
-    ) -> Result<u32> {
-        let tok = self.require(toks, line_no, lgs, line_len)?;
-        parse_u32(&line[tok.0..tok.1])
-            .map_err(|e| self.error(num_int_kind(e), line_no, lgs, tok.0, &line[tok.0..tok.1]))
+    fn read<'a>(
+        &mut self,
+        line: &'a [u8],
+        start: usize,
+        at: Line<'_>,
+    ) -> Result<(NetNode, &'a [u8], bool)> {
+        let mut toks = Tokens::new(line, start);
+        let class = toks.next().expect("non-empty content yields a token");
+        let kind = match &line[class.0..class.1] {
+            b"fill" => NodeKind::Fill,
+            b"gap" => NodeKind::Gap,
+            other => return Err(at.error(NetErrorKind::InvalidRecordKind, class.0, other)),
+        };
+
+        let reference_start = field_u32(line, &mut toks, at)?;
+        let reference_size = field_u32(line, &mut toks, at)?;
+        let name = require(line, &mut toks, at)?;
+        let strand = require(line, &mut toks, at)?;
+        let strand_bytes = &line[strand.0..strand.1];
+        let query_strand = match strand_bytes {
+            &[byte] => Strand::from_byte(byte),
+            _ => None,
+        }
+        .ok_or_else(|| at.error(NetErrorKind::InvalidStrand, strand.0, strand_bytes))?;
+        let query_start = field_u32(line, &mut toks, at)?;
+        let query_size = field_u32(line, &mut toks, at)?;
+
+        // Checked coordinate ends.
+        if reference_start.checked_add(reference_size).is_none()
+            || query_start.checked_add(query_size).is_none()
+        {
+            return Err(at.error(NetErrorKind::CoordinateOverflow, class.0, b""));
+        }
+
+        let text = toks.rest();
+        if text.is_empty() {
+            self.attributes = NodeAttributes::default();
+            self.text.clear();
+            self.extras.clear();
+            self.plain = true;
+        } else if self.text != text {
+            self.read_attributes(line, &mut toks, at)?;
+            self.text.clear();
+            let is_free = self.attributes.extra.is_empty()
+                && matches!(self.attributes.net_type, NetTypeRepr::Known(_));
+            if is_free {
+                self.text.extend_from_slice(text);
+            }
+        }
+
+        let node = NetNode {
+            kind,
+            query_strand,
+            depth: 0,
+            reference_start,
+            reference_size,
+            query_start,
+            query_size,
+            query_name: at.span(name),
+            parent: NO_NODE,
+            first_child: NO_NODE,
+            next_sibling: NO_NODE,
+            subtree_end: 0,
+            attributes: NO_ATTRIBUTES,
+        };
+        Ok((node, &line[name.0..name.1], toks.plain && self.plain))
     }
 
     /// Parse the trailing `key value` pairs of a record.
-    fn parse_attributes(
-        &mut self,
-        line: &[u8],
-        toks: &mut Tokens<'_>,
-        line_abs: usize,
-        line_no: u64,
-        lgs: usize,
-    ) -> Result<NodeAttributes> {
-        let mode = self.config.mode;
-        let extra_start = self.extras.len() as u32;
-        let mut extra_len: u32 = 0;
+    fn read_attributes(&mut self, line: &[u8], toks: &mut Tokens<'_>, at: Line<'_>) -> Result<()> {
+        let mode = self.mode;
+        let span = |token| at.span(token);
+        self.extras.clear();
         let mut attrs = NodeAttributes::default();
+        // The first attribute that may follow in a plain record.
+        let mut next = KnownAttr::Type as u32 + 1;
+        self.plain = true;
 
         while let Some(key) = toks.next() {
-            let value = match toks.next() {
-                Some(v) => v,
-                None => {
-                    return Err(self.error(
-                        NetErrorKind::OddAttributeCount,
-                        line_no,
-                        lgs,
-                        key.0,
-                        &line[key.0..key.1],
-                    ));
-                }
-            };
             let key_bytes = &line[key.0..key.1];
+            let Some(value) = toks.next() else {
+                return Err(at.error(NetErrorKind::OddAttributeCount, key.0, key_bytes));
+            };
             let value_bytes = &line[value.0..value.1];
+            let number = |err| at.error(num_int_kind(err), value.0, value_bytes);
 
             if let Some(attr) = KnownAttr::from_key(key_bytes) {
                 if attrs.present.has(attr) && mode != ParseMode::Permissive {
-                    return Err(self.error(
-                        NetErrorKind::DuplicateAttribute,
-                        line_no,
-                        lgs,
-                        key.0,
-                        key_bytes,
-                    ));
+                    return Err(at.error(NetErrorKind::DuplicateAttribute, key.0, key_bytes));
                 }
+                self.plain &= attr as u32 >= next && is_plain_number(value_bytes);
+                next = attr as u32 + 1;
                 match attr {
                     KnownAttr::ChainId => {
-                        let v = parse_u64(value_bytes).map_err(|e| {
-                            self.error(num_int_kind(e), line_no, lgs, value.0, value_bytes)
-                        })?;
-                        attrs.chain_id = v;
+                        attrs.chain_id = parse_u64(value_bytes).map_err(number)?;
                         attrs.present.insert(KnownAttr::ChainId);
                     }
                     KnownAttr::AlignmentScore => {
-                        let v = parse_f64(value_bytes).map_err(|_| {
-                            self.error(
-                                NetErrorKind::InvalidFloat,
-                                line_no,
-                                lgs,
-                                value.0,
-                                value_bytes,
-                            )
+                        attrs.alignment_score = parse_f64(value_bytes).map_err(|_| {
+                            at.error(NetErrorKind::InvalidFloat, value.0, value_bytes)
                         })?;
-                        attrs.alignment_score = v;
                         attrs.present.insert(KnownAttr::AlignmentScore);
                     }
                     KnownAttr::AlignedBases => {
-                        let v = parse_u32(value_bytes).map_err(|e| {
-                            self.error(num_int_kind(e), line_no, lgs, value.0, value_bytes)
-                        })?;
-                        attrs.aligned_bases = v;
+                        attrs.aligned_bases = parse_u32(value_bytes).map_err(number)?;
                         attrs.present.insert(KnownAttr::AlignedBases);
                     }
                     KnownAttr::Type => {
                         if let Some(known) = NetTypeKind::from_bytes(value_bytes) {
                             attrs.net_type = NetTypeRepr::Known(known);
                         } else if mode == ParseMode::Strict {
-                            return Err(self.error(
+                            return Err(at.error(
                                 NetErrorKind::UnknownNetType,
-                                line_no,
-                                lgs,
                                 value.0,
                                 value_bytes,
                             ));
                         } else {
-                            attrs.net_type =
-                                NetTypeRepr::Other(self.make_span(line_abs, value.0, value.1));
+                            attrs.net_type = NetTypeRepr::Other(span(value));
                         }
                         attrs.present.insert(KnownAttr::Type);
                     }
-                    other => {
-                        let v = parse_i32(value_bytes).map_err(|e| {
-                            self.error(num_int_kind(e), line_no, lgs, value.0, value_bytes)
-                        })?;
-                        attrs.set_i32(other, v);
-                    }
+                    other => attrs.set_i32(other, parse_i32(value_bytes).map_err(number)?),
                 }
             } else {
                 if mode == ParseMode::Strict {
-                    return Err(self.error(
-                        NetErrorKind::UnknownAttribute,
-                        line_no,
-                        lgs,
-                        key.0,
-                        key_bytes,
-                    ));
+                    return Err(at.error(NetErrorKind::UnknownAttribute, key.0, key_bytes));
                 }
-                if extra_len >= u16::MAX as u32 {
-                    return Err(self.error(
-                        NetErrorKind::StructuralViolation,
-                        line_no,
-                        lgs,
-                        key.0,
-                        key_bytes,
-                    ));
+                if self.extras.len() >= usize::from(u16::MAX) {
+                    return Err(at.error(NetErrorKind::StructuralViolation, key.0, key_bytes));
                 }
+                self.plain = false;
                 self.extras.push(ExtraAttribute {
-                    key: self.make_span(line_abs, key.0, key.1),
-                    value: self.make_span(line_abs, value.0, value.1),
+                    key: span(key),
+                    value: span(value),
                 });
-                extra_len += 1;
             }
         }
+        self.plain &= toks.plain;
 
-        attrs.extra.start = extra_start;
-        attrs.extra.len = extra_len as u16;
-        Ok(attrs)
-    }
-
-    /// Validate indentation for non-permissive modes and record child/root
-    /// indentation.
-    fn check_indentation(
-        &mut self,
-        width: usize,
-        mode: ParseMode,
-        line_no: u64,
-        lgs: usize,
-    ) -> Result<()> {
-        if let Some(top) = self.stack.last_mut() {
-            if top.child_indent == usize::MAX {
-                if mode == ParseMode::Strict && width != top.indent + 1 {
-                    return Err(self.error(NetErrorKind::InvalidIndentation, line_no, lgs, 0, b""));
-                }
-                top.child_indent = width;
-            } else if width != top.child_indent {
-                return Err(self.error(NetErrorKind::IndentationJump, line_no, lgs, 0, b""));
-            }
-        } else if self.root_indent == usize::MAX {
-            if mode == ParseMode::Strict && width != 1 {
-                return Err(self.error(NetErrorKind::InvalidIndentation, line_no, lgs, 0, b""));
-            }
-            self.root_indent = width;
-        } else if width != self.root_indent {
-            return Err(self.error(NetErrorKind::IndentationJump, line_no, lgs, 0, b""));
-        }
+        attrs.extra.len = self.extras.len() as u16;
+        self.attributes = attrs;
         Ok(())
     }
+}
 
-    /// Record child/root indentation without validating (permissive mode).
-    fn record_indent(&mut self, width: usize) {
-        if let Some(top) = self.stack.last_mut() {
-            if top.child_indent == usize::MAX {
-                top.child_indent = width;
-            }
-        } else if self.root_indent == usize::MAX {
-            self.root_indent = width;
-        }
+/// Pull the next token, mapping absence to `TooFewFields`.
+#[inline]
+fn require(line: &[u8], toks: &mut Tokens<'_>, at: Line<'_>) -> Result<(usize, usize)> {
+    toks.next()
+        .ok_or_else(|| at.error(NetErrorKind::TooFewFields, line.len(), b""))
+}
+
+/// Pull and parse the next `u32` fixed field.
+#[inline]
+fn field_u32(line: &[u8], toks: &mut Tokens<'_>, at: Line<'_>) -> Result<u32> {
+    if let Some(number) = toks.plain_u32() {
+        return Ok(number);
+    }
+    let tok = require(line, toks, at)?;
+    let field = &line[tok.0..tok.1];
+    toks.plain &= is_plain_number(field);
+    parse_u32(field).map_err(|err| at.error(num_int_kind(err), tok.0, field))
+}
+
+/// Whether a number is written without a sign or a zero before it.
+#[inline]
+fn is_plain_number(field: &[u8]) -> bool {
+    match field {
+        [b'0'] => true,
+        [first, rest @ ..] => matches!(first, b'1'..=b'9') && rest.iter().all(u8::is_ascii_digit),
+        [] => false,
     }
 }
 

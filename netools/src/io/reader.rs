@@ -10,7 +10,6 @@ use std::marker::PhantomData;
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::io::compression::{decompress_gzip, is_gzip};
 use crate::io::storage::{ByteSlice, SharedBytes};
 use crate::model::attributes::{AttributeView, ExtraAttribute, NodeAttributes};
 use crate::model::ids::{NO_ATTRIBUTES, opt_node};
@@ -196,7 +195,7 @@ impl Reader<Net> {
 
     /// Parse a shared byte buffer without copying.
     pub fn from_bytes(data: Arc<[u8]>) -> Result<Self> {
-        Self::options().from_shared(SharedBytes::Owned(data))
+        Self::options().from_shared(SharedBytes::Shared(data))
     }
 
     /// Read everything from `reader` into memory and parse it.
@@ -398,12 +397,7 @@ impl ReaderOptionsBuilder {
 
     /// Parse an owned byte buffer with these options.
     pub fn from_owned_bytes(self, data: Vec<u8>) -> Result<Reader<Net>> {
-        let storage = if is_gzip(&data) {
-            SharedBytes::from_vec(decompress_gzip(&data)?)
-        } else {
-            SharedBytes::from_vec(data)
-        };
-        self.from_shared(storage)
+        self.from_shared(SharedBytes::from_vec(data).decompressed()?)
     }
 
     /// Read everything from `reader` and parse it with these options.
@@ -436,12 +430,7 @@ impl ReaderOptionsBuilder {
         data: Vec<u8>,
         each: impl Fn(Option<NetRef<'_>>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
-        let data = if is_gzip(&data) {
-            decompress_gzip(&data)?
-        } else {
-            data
-        };
-        self.map_shared(SharedBytes::from_vec(data), each)
+        self.map_shared(SharedBytes::from_vec(data).decompressed()?, each)
     }
 
     fn map_shared<R: Send>(
@@ -461,10 +450,9 @@ impl ReaderOptionsBuilder {
                 .with_context(b"input exceeds the 4 GiB limit for 32-bit offsets"));
         }
         let start = first.start;
-        parse_slice(&storage.as_bytes()[..start], 0, 1, config)?;
+        parse_slice(storage.as_bytes(), 0..start, config)?;
         let one = |span: SectionSpan| -> Result<R> {
-            let bytes = &storage.as_bytes()[span.start..span.end];
-            let parsed = parse_slice(bytes, span.start as u32, span.start_line, config)?;
+            let parsed = parse_slice(storage.as_bytes(), span.start..span.end, config)?;
             let store = NetStore {
                 storage: storage.clone(),
                 sections: parsed.sections,
@@ -487,12 +475,7 @@ impl ReaderOptionsBuilder {
     }
 
     fn from_shared(self, storage: SharedBytes) -> Result<Reader<Net>> {
-        let storage = if is_gzip(storage.as_bytes()) {
-            SharedBytes::from_vec(decompress_gzip(storage.as_bytes())?)
-        } else {
-            storage
-        };
-
+        let storage = storage.decompressed()?;
         let config = self.options.parser_config();
         let store = NetStore::parse(storage, config, self.options.parallel)?;
         Ok(Reader::from_store(store))
@@ -519,18 +502,12 @@ pub(crate) fn open_path(path: &Path) -> Result<SharedBytes> {
         // with any mmap, concurrent external truncation is a caller concern; the
         // mapping itself is a read-only view over the file's bytes.
         let mmap = unsafe { memmap2::Mmap::map(&file) }.map_err(NetError::from)?;
-        if is_gzip(&mmap) {
-            return Ok(SharedBytes::from_vec(decompress_gzip(&mmap)?));
-        }
-        Ok(SharedBytes::Mapped(Arc::new(mmap)))
+        SharedBytes::Mapped(Arc::new(mmap)).decompressed()
     }
     #[cfg(not(feature = "mmap"))]
     {
         let data = std::fs::read(path).map_err(NetError::from)?;
-        if is_gzip(&data) {
-            return Ok(SharedBytes::from_vec(decompress_gzip(&data)?));
-        }
-        Ok(SharedBytes::from_vec(data))
+        SharedBytes::from_vec(data).decompressed()
     }
 }
 

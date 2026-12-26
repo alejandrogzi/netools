@@ -7,8 +7,8 @@ use std::process::ExitCode;
 
 use clap::Args as ClapArgs;
 
-use super::common::{CliResult, Ctx, Files, Output, read_input, write_ucsc};
-use crate::NetErrorKind;
+use super::common::{CliResult, Ctx, Files, Output, read_text};
+use crate::{NetErrorKind, Reader, Synteny};
 
 /// Add synteny information to every fill (UCSC netSyntenic).
 #[derive(Debug, ClapArgs)]
@@ -26,17 +26,21 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     let mut files = Files::default();
     files.input([&args.input])?;
     files.output("--output", [&args.output])?;
-    let mut reader = match read_input(&args.input, ctx) {
+    let text = read_text(&args.input)?;
+    let options = Reader::options()
+        .parse_mode(ctx.parse_mode)
+        .parallel(ctx.parallel)
+        .build();
+    let net = match Synteny::find(text.as_bytes(), options) {
+        Ok(net) => Some(net),
         // As in the UCSC program, nothing makes nothing.
-        Err(err) if err.kind() == NetErrorKind::EmptyInput => {
-            return Ok(Output::create(&args.output, ctx.gzip)?
-                .finish()
-                .map(|()| ExitCode::SUCCESS)?);
-        }
-        reader => reader?,
+        Err(err) if err.kind() == NetErrorKind::EmptyInput => None,
+        Err(err) => return Err(err.into()),
     };
-    reader.annotate_synteny();
-    let nets: Vec<_> = reader.nets().collect();
-    write_ucsc(&args.output, ctx, reader.comments(), &nets)?;
+    let mut out = Output::create(&args.output, ctx.gzip)?;
+    if let Some(net) = net {
+        net.write(&mut out)?;
+    }
+    out.finish()?;
     Ok(ExitCode::SUCCESS)
 }

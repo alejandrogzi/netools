@@ -10,7 +10,6 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::io::compression::{decompress_gzip, is_gzip};
 use crate::io::reader::{NetRef, Reader};
 use crate::io::storage::{ByteSlice, SharedBytes};
 use crate::model::range::Span;
@@ -46,22 +45,12 @@ impl NetIndex {
     /// Build a section index by scanning a file's headers.
     pub fn from_path<P: AsRef<Path>>(path: P) -> Result<NetIndex> {
         let data = std::fs::read(path.as_ref()).map_err(NetError::from)?;
-        let storage = if is_gzip(&data) {
-            SharedBytes::from_vec(decompress_gzip(&data)?)
-        } else {
-            SharedBytes::from_vec(data)
-        };
-        Self::from_storage(storage)
+        Self::from_storage(SharedBytes::from_vec(data).decompressed()?)
     }
 
     /// Build a section index from an owned byte buffer.
     pub fn from_bytes(data: Vec<u8>) -> Result<NetIndex> {
-        let storage = if is_gzip(&data) {
-            SharedBytes::from_vec(decompress_gzip(&data)?)
-        } else {
-            SharedBytes::from_vec(data)
-        };
-        Self::from_storage(storage)
+        Self::from_storage(SharedBytes::from_vec(data).decompressed()?)
     }
 
     fn from_storage(storage: SharedBytes) -> Result<NetIndex> {

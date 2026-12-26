@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 use clap::ValueEnum;
 
+use crate::io::reader::open_path;
+use crate::io::storage::SharedBytes;
 use crate::{
     FieldOrder, Net, NetErrorKind, NetRef, ParseMode, Reader, ValidationMode, Writer, WriterOptions,
 };
@@ -205,6 +207,22 @@ pub fn read_input(path: &str, ctx: &Ctx) -> crate::Result<Reader<Net>> {
     } else {
         builder.from_path(path)
     }
+}
+
+/// The text of a path or stdin (`-`), decompressed. A plain file is not read before
+/// its text is used.
+pub(super) fn read_text(path: &str) -> crate::Result<SharedBytes> {
+    let text = if path == "-" {
+        let mut data = Vec::new();
+        io::stdin()
+            .read_to_end(&mut data)
+            .map_err(crate::NetError::from)?;
+        SharedBytes::from_vec(data).decompressed()?
+    } else {
+        open_path(path.as_ref())?
+    };
+    // As the readers do, for a file that was compressed twice.
+    text.decompressed()
 }
 
 /// Read a path or stdin (`-`) section by section, keeping what `each` makes of

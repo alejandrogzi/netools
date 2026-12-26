@@ -32,19 +32,12 @@ pub(crate) fn parse_document_parallel(bytes: &[u8], config: ParserConfig) -> Res
     // the preamble reproduces the sequential error for that case.
     let first_start = spans[0].start;
     if first_start > 0 {
-        parse_slice(&bytes[..first_start], 0, 1, config)?;
+        parse_slice(bytes, 0..first_start, config)?;
     }
 
     let results: Vec<Result<Parsed>> = spans
         .par_iter()
-        .map(|span| {
-            parse_slice(
-                &bytes[span.start..span.end],
-                span.start as u32,
-                span.start_line,
-                config,
-            )
-        })
+        .map(|span| parse_slice(bytes, span.start..span.end, config))
         .collect();
 
     // Deterministic error selection: smallest byte offset, then earliest section.

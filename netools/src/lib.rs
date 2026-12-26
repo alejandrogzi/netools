@@ -58,6 +58,8 @@ pub mod traversal;
 #[cfg(feature = "cli")]
 pub mod cli;
 
+#[cfg(feature = "write")]
+pub use crate::algorithms::Synteny;
 pub use crate::algorithms::{
     AlignmentSpan, AlignmentSpanIndex, ChainOccurrence, FillContext, NestedFillGapContext,
     NetPredicate, Stats, TreeFilterPolicy, annotate_synteny,

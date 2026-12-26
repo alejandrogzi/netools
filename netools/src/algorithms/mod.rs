@@ -16,4 +16,6 @@ pub use chain_context::{
 };
 pub use filter::{NetPredicate, TreeFilterPolicy};
 pub use stats::Stats;
+#[cfg(feature = "write")]
+pub use syntenic::Synteny;
 pub use syntenic::annotate_synteny;

@@ -36,3 +36,8 @@ chainPreNet rbest.ref.chain r.sizes q.sizes stdout \
   | chainNet -minSpace=1 -minScore=0 stdin r.sizes q.sizes stdout /dev/null \
   | netSyntenic stdin rbest.ref.net
 ```
+
+`canonical.paf` is what `paffy left_align r.fa q.fa --canonical` (cactus-bin
+4.0.0) made of the PAF of `netools convert --to paf`. For it the names of the
+sequences got `r.` and `q.` in front, in both FASTA files too, since paffy knows
+sequences by name alone.

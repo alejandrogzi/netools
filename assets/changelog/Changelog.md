@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.0.5] — unreleased
+
+### Added
+
+- **`netools syntenic`** — `type`, `qOver`, `qFar` and `qDup`, as UCSC's
+  `netSyntenic` writes them, and `annotate_synteny` in the library.
+- **`netools subset`** — chains cut to the fills of a NET, as `netChainSubset`
+  does. `--net-info` writes level, type, reciprocal best and score of the fill of
+  each output chain.
+- **`netools rbest`** — the reciprocal best chains and NETs of `doRecipBest.pl`, in
+  one step.
+- **`netools convert`** — the alignments of a NET as axt, MAF (`netToAxt`,
+  `axtSort`, `axtToMaf`) or PAF, with gaps placed as `paffy left_align --canonical`
+  places them if asked.
+- Feature `align` with the library functions behind these commands.
+- `FieldOrder::Ucsc` for the writer, and `Reader::comments`.
+
+The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF byte for
+byte. All of this works with chaintools 0.0.14.
+
+---
+
 ## [0.0.4] — 2026-11-20
 
 ### Changed

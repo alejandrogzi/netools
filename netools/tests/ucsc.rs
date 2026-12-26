@@ -5,6 +5,8 @@
 //! byte for byte.
 #![cfg(feature = "cli")]
 
+use std::collections::{HashMap, HashSet};
+use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -152,6 +154,231 @@ fn convert_is_net_to_axt_axt_sort_and_axt_to_maf() {
         ];
         same(&with(&prefixes), "net.maf");
     }
+}
+
+/// The sequences of a FASTA file.
+fn fasta(name: &str) -> HashMap<String, String> {
+    let text = std::fs::read_to_string(fixture(name)).unwrap();
+    let records = text.split('>').skip(1);
+    records
+        .map(|record| {
+            let (name, bases) = record.split_once('\n').unwrap();
+            (name.to_owned(), bases.replace('\n', ""))
+        })
+        .collect()
+}
+
+fn output(args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_netools"))
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// The alignments that the lines of a PAF file and the genomes give, in the layout
+/// of an AXT file.
+fn paf_to_axt(paf: &str) -> String {
+    let (references, queries) = (fasta("r.fa"), fasta("q.fa"));
+    let mut axt = String::new();
+    for (n, line) in paf.lines().enumerate() {
+        let fields: Vec<&str> = line.split('\t').collect();
+        let number = |field: usize| fields[field].parse::<usize>().unwrap();
+        let (q_size, mut q_start, mut q_end) = (number(1), number(2), number(3));
+        let (r_start, r_end) = (number(7), number(8));
+        assert_eq!(references[fields[5]].len(), number(6));
+        assert_eq!(queries[fields[0]].len(), q_size);
+        let reference = &references[fields[5]][r_start..r_end];
+        let mut query = queries[fields[0]][q_start..q_end].to_owned();
+        if fields[4] == "-" {
+            (q_start, q_end) = (q_size - q_end, q_size - q_start);
+            let complement = |base| match base {
+                'A' => 'T',
+                'C' => 'G',
+                'G' => 'C',
+                'T' => 'A',
+                'a' => 't',
+                'c' => 'g',
+                'g' => 'c',
+                't' => 'a',
+                other => other,
+            };
+            query = query.chars().rev().map(complement).collect();
+        }
+        let tag = |name: &str| {
+            let mut tags = fields[12..].iter();
+            tags.find_map(|tag| tag.strip_prefix(name)).unwrap()
+        };
+        let (mut rows, mut at) = ([String::new(), String::new()], (0, 0));
+        let (mut matches, mut columns) = (0, 0);
+        for op in tag("cg:Z:").split_inclusive(|c: char| !c.is_ascii_digit()) {
+            let (length, op) = op.split_at(op.len() - 1);
+            let length: usize = length.parse().unwrap();
+            let left = if op == "I" { 0 } else { length };
+            let right = if op == "D" { 0 } else { length };
+            let (left, right) = (&reference[at.0..][..left], &query[at.1..][..right]);
+            for (a, b) in left.bytes().zip(right.bytes()) {
+                assert_eq!(a.eq_ignore_ascii_case(&b), op == "=");
+            }
+            assert!("=XID".contains(op));
+            matches += if op == "=" { length } else { 0 };
+            columns += length;
+            at = (at.0 + left.len(), at.1 + right.len());
+            rows[0].push_str(if op == "I" { "" } else { left });
+            rows[0].push_str(&"-".repeat(length - left.len()));
+            rows[1].push_str(right);
+            rows[1].push_str(&"-".repeat(length - right.len()));
+        }
+        assert_eq!(at, (reference.len(), query.len()));
+        assert_eq!((matches, columns), (number(9), number(10)));
+        writeln!(
+            axt,
+            "{n} {} {} {r_end} {} {} {q_end} {} {}\n{}\n{}\n",
+            fields[5],
+            r_start + 1,
+            fields[0],
+            q_start + 1,
+            fields[4],
+            tag("AS:i:"),
+            rows[0],
+            rows[1]
+        )
+        .unwrap();
+    }
+    axt
+}
+
+#[test]
+fn paf_is_the_axt_in_other_words() {
+    let (net, chain) = (fixture("syntenic.net"), fixture("in.chain"));
+    let (r, q) = (fixture("r.2bit"), fixture("q.2bit"));
+    let convert = [
+        "convert",
+        &net,
+        &chain,
+        "-r",
+        &r,
+        "-q",
+        &q,
+        "--to",
+        "paf",
+        "--max-gap",
+    ];
+    for (gap, answer) in [("100", "net.axt"), ("20", "net.gap20.axt")] {
+        let paf = output(&[&convert, &[gap, "--chain-id"][..]].concat());
+        let expected = std::fs::read_to_string(fixture(answer)).unwrap();
+        assert_eq!(paf_to_axt(&paf), expected);
+        assert!(paf.lines().all(|line| line.contains("\tci:i:")));
+    }
+
+    let prefixes = ["--reference-prefix", "r.", "--query-prefix", "q."];
+    let args = [&convert[..9], &prefixes, &["--left-align", "canonical"]].concat();
+    same(&args, "canonical.paf");
+    let plain = output(&[&convert[..9], &prefixes].concat());
+    let canonical = std::fs::read_to_string(fixture("canonical.paf")).unwrap();
+    let differ = plain.lines().zip(canonical.lines()).filter(|(a, b)| a != b);
+    assert_eq!((plain.lines().count(), differ.count()), (91, 8));
+}
+
+/// A fill of a NET: where it is, its level from 1 on, and its line.
+struct Fill {
+    name: String,
+    start: u32,
+    end: u32,
+    level: usize,
+    line: String,
+}
+
+impl Fill {
+    fn all(net: &str) -> Vec<Self> {
+        let text = std::fs::read_to_string(fixture(net)).unwrap();
+        let mut name = String::new();
+        let mut fills = Vec::new();
+        for line in text.lines() {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            if fields[0] == "net" {
+                name = fields[1].to_owned();
+            }
+            if fields[0] == "fill" {
+                let start = fields[1].parse().unwrap();
+                fills.push(Fill {
+                    name: name.clone(),
+                    start,
+                    end: start + fields[2].parse::<u32>().unwrap(),
+                    // Gaps are between them.
+                    level: line.find("fill").unwrap().div_ceil(2),
+                    line: line.to_owned(),
+                });
+            }
+        }
+        fills
+    }
+
+    fn value(&self, key: &str) -> &str {
+        let mut fields = self.line.split_whitespace().skip_while(|f| *f != key);
+        fields.nth(1).unwrap()
+    }
+}
+
+#[test]
+fn net_info_tells_of_every_chain() {
+    let folder = Folder::new();
+    let path = folder.0.join("info.tsv");
+    let info = path.to_str().unwrap();
+    let (net, chain) = (fixture("syntenic.net"), fixture("in.chain"));
+    let rbest = fixture("rbest.ref.net");
+    let subset = ["subset", &net, &chain, "--split-on-insert", "--net-info"];
+    let with_rbest = [&subset, &[info, "--rbest-net", &rbest][..]].concat();
+    let chains = output(&with_rbest);
+    let lines = std::fs::read_to_string(info).unwrap();
+    let mut lines = lines.lines();
+    let header = "#chain\tid\tnet_level\tsyn_class\tis_rbest\tfill_score";
+    assert_eq!(lines.next(), Some(header));
+
+    let (fills, best) = (Fill::all("syntenic.net"), Fill::all("rbest.ref.net"));
+    let headers = chains.lines().filter(|line| line.starts_with("chain "));
+    let headers: Vec<Vec<&str>> = headers.map(|line| line.split(' ').collect()).collect();
+    let (mut levels, mut bests) = (HashSet::new(), HashSet::new());
+    for (n, header) in headers.iter().enumerate() {
+        let [start, end] = [5, 6].map(|n: usize| header[n].parse::<u32>().unwrap());
+        let is_of = |fill: &&Fill| {
+            fill.name == header[2]
+                && fill.value("id") == header[12]
+                && fill.start <= start
+                && end <= fill.end
+        };
+        // The fills of one chain do not overlap.
+        let of: Vec<&Fill> = fills.iter().filter(is_of).collect();
+        let [fill] = of[..] else {
+            panic!("{} fills for {header:?}", of.len());
+        };
+        // No part here is spread over several fills of the best net.
+        let is_best = best.iter().any(|fill| is_of(&fill));
+        levels.insert(fill.level);
+        bests.insert(is_best);
+        let wanted = format!(
+            "{n}\t{}\t{}\t{}\t{}\t{}",
+            header[12],
+            fill.level,
+            fill.value("type"),
+            u8::from(is_best),
+            fill.value("score")
+        );
+        assert_eq!(lines.next(), Some(wanted.as_str()));
+    }
+    assert_eq!(lines.next(), None);
+    assert!(headers.len() == 82 && levels.len() == 2 && bests.len() == 2);
+
+    // Without the best net nobody knows, and a NET without types has none.
+    output(&[&subset, &[info][..]].concat());
+    let lines = std::fs::read_to_string(info).unwrap();
+    assert!(lines.lines().skip(1).all(|line| line.contains("\t.\t")));
+    let raw = fixture("raw.net");
+    output(&["subset", &raw, &chain, "--net-info", info]);
+    let lines = std::fs::read_to_string(info).unwrap();
+    assert!(lines.lines().skip(1).all(|line| line.contains("\t.\t.\t")));
+    assert!(lines.lines().count() > 60);
 }
 
 #[test]

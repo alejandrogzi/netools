@@ -10,8 +10,8 @@
   </span>
 
   <p align="center">
-    <a href="https://img.shields.io/badge/version-0.0.2-green" target="_blank">
-      <img alt="Version Badge" src="https://img.shields.io/badge/version-0.0.1-green">
+    <a href="https://img.shields.io/badge/version-0.0.5-green" target="_blank">
+      <img alt="Version Badge" src="https://img.shields.io/badge/version-0.0.5-green">
     </a>
     <a href="https://crates.io/crates/netools" target="_blank">
       <img alt="Crates.io Version" src="https://img.shields.io/crates/v/netools">
@@ -29,7 +29,7 @@
         <span>work with .net files in Rust</span>
         <br>
         <br>
-        <a href="https://docs.rs/netools/0.0.2/netools/">docs</a> .
+        <a href="https://docs.rs/netools/0.0.5/netools/">docs</a> .
         <a href="https://github.com/alejandrogzi/netools/tree/master/assets/usage/usage.md">usage</a> .
         <a href="https://github.com/alejandrogzi/netools/tree/master/assets/tools">tools</a> .
         <a href="https://genome.ucsc.edu/goldenpath/help/net.html">nets</a> 
@@ -60,7 +60,7 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-netools = { version = "0.0.1", features = ["mmap", "gzip", "parallel"] }
+netools = { version = "0.0.5", features = ["mmap", "gzip", "parallel"] }
 ```
 ## Benchmarks
 

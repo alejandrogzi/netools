@@ -55,8 +55,9 @@ cargo build --release --features cli
 | `index`    |         | section / chain-id / reference-interval indexes      |
 | `write`    |         | canonical writer, `Display`, `to_net_string`         |
 | `chainnet` |         | chain-driven NET construction (`chaintools`, `twobit`) |
+| `align`    |         | NETs with their chains and genomes: cut, reciprocal best, convert (implies `chainnet`) |
 | `serde`    |         | `serde` derives on small model types                 |
-| `cli`      |         | the `netools` binary (implies `chainnet parallel write index gzip`) |
+| `cli`      |         | the `netools` binary (implies `align parallel write index gzip`) |
 
 Core sequential parsing and streaming depend only on `std`.
 
@@ -228,7 +229,7 @@ and does not serialize or reparse an intermediate raw NET.
 ## CLI
 
 ```text
-netools <net|validate|view|stats|split|sort|filter|merge> [OPTIONS]
+netools <net|syntenic|subset|rbest|convert|validate|view|stats|split|sort|filter|merge> [OPTIONS]
 ```
 
 Global flags: `--threads`, `--log-level`, `--parse-mode`, `--gzip`/`--no-gzip`.
@@ -253,7 +254,17 @@ netools net --chain input.chain \
   --query-2bit query.2bit \
   --reference-net cleaner.net \
   --preset ccr
+netools syntenic noClass.net -o hg38.mm39.net
+netools subset hg38.mm39.net hg38.mm39.all.chain -o hg38.mm39.over.chain
+netools rbest hg38.mm39.over.chain --reference-2bit hg38.2bit --query-2bit mm39.2bit \
+  --reference-net hg38.mm39.rbest.net --reference-chain hg38.mm39.rbest.chain
+netools convert hg38.mm39.net hg38.mm39.all.chain --to maf -r hg38.2bit -q mm39.2bit \
+  --reference-prefix hg38. --query-prefix mm39. -o hg38.mm39.sing.maf
 ```
+
+`syntenic`, `subset`, `rbest` and `convert` write the same bytes as UCSC's
+`netSyntenic`, `netChainSubset`, `doRecipBest.pl` and `netToAxt | axtSort |
+axtToMaf`.
 
 Tree-aware filter policies are explicit: `prune` (drop failing subtrees,
 UCSC-compatible default), `retain-ancestors` (keep matching paths), and

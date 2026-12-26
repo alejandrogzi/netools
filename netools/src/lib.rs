@@ -64,7 +64,7 @@ pub use crate::algorithms::{
 };
 pub use crate::io::{
     ByteSlice, NetEvent, NetIter, NetRef, NodeRef, OwnedAttributes, OwnedNodeRecord, PreorderIter,
-    Reader, ReaderOptions, ReaderOptionsBuilder, StreamingNets, StreamingReader,
+    Reader, ReaderOptions, ReaderOptionsBuilder, StreamingNets, StreamingReader, comment_lines,
 };
 #[cfg(feature = "index")]
 pub use crate::io::{

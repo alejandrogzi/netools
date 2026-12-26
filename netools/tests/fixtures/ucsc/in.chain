@@ -1,3 +1,6 @@
+##gapPenalties=axtChain O=400 E=30 2
+##matrix=axtChain 16 91,-114 1
+##gapPenalties=axtChain O=400 E=30 0
 chain 176822 chrUn_x 3000 + 543 747 qC 300 - 130 234 55
 2	25	0
 25	0	1

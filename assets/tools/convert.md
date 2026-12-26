@@ -25,6 +25,9 @@ The genomes are `.2bit` files, which are read where they are, or FASTA files.
 | `--left-align canonical` | PAF only: put each gap that can stand at several places where `paffy left_align --canonical` puts it. |
 | `--chain-id` | PAF only: add the id of the chain as `ci:i:`. |
 
+axt and MAF have the lines of the NET that start with `#`, as `netToAxt` passes them
+on. PAF has none.
+
 Scores are HOXD70, with 400 to open a gap and 30 for each base in it. A pair with `N`
 counts 0.
 

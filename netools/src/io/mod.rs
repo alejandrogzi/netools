@@ -15,6 +15,7 @@ pub mod writer;
 
 pub use reader::{
     NetIter, NetRef, NodeRef, PreorderIter, Reader, ReaderOptions, ReaderOptionsBuilder,
+    comment_lines,
 };
 pub use storage::ByteSlice;
 pub use streaming::{NetEvent, OwnedAttributes, OwnedNodeRecord, StreamingNets, StreamingReader};

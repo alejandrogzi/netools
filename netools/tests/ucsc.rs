@@ -106,7 +106,7 @@ impl Drop for Folder {
 
 #[test]
 fn subset_is_net_chain_subset() {
-    let (net, chain) = (fixture("syntenic.net"), fixture("in.chain"));
+    let (net, chain) = (fixture("noted.net"), fixture("in.chain"));
     let subset = ["subset", &net, &chain];
     let with = |more: &[&'static str]| [&subset, more].concat();
     same(&subset, "subset.chain");
@@ -124,7 +124,7 @@ fn rbest_is_do_recip_best() {
         fixture("q.sizes"),
     );
     let rbest = ["rbest", &over, "--reference-sizes", &r, "--query-sizes", &q];
-    let (all, net) = (fixture("in.chain"), fixture("syntenic.net"));
+    let (all, net) = (fixture("in.chain"), fixture("noted.net"));
     let from_net = [&["rbest", &all, "--net", &net], &rbest[2..]].concat();
     for args in [rbest.as_slice(), &from_net] {
         same_file(args, "--query-net", "rbest.qry.net");
@@ -136,7 +136,7 @@ fn rbest_is_do_recip_best() {
 
 #[test]
 fn convert_is_net_to_axt_axt_sort_and_axt_to_maf() {
-    let (net, chain) = (fixture("syntenic.net"), fixture("in.chain"));
+    let (net, chain) = (fixture("noted.net"), fixture("in.chain"));
     for kind in ["2bit", "fa"] {
         let (r, q) = (fixture(&format!("r.{kind}")), fixture(&format!("q.{kind}")));
         let convert = ["convert", &net, &chain, "-r", &r, "-q", &q, "--to"];
@@ -251,7 +251,7 @@ fn paf_to_axt(paf: &str) -> String {
 
 #[test]
 fn paf_is_the_axt_in_other_words() {
-    let (net, chain) = (fixture("syntenic.net"), fixture("in.chain"));
+    let (net, chain) = (fixture("noted.net"), fixture("in.chain"));
     let (r, q) = (fixture("r.2bit"), fixture("q.2bit"));
     let convert = [
         "convert",
@@ -267,7 +267,10 @@ fn paf_is_the_axt_in_other_words() {
     ];
     for (gap, answer) in [("100", "net.axt"), ("20", "net.gap20.axt")] {
         let paf = output(&[&convert, &[gap, "--chain-id"][..]].concat());
+        // PAF has no comments.
         let expected = std::fs::read_to_string(fixture(answer)).unwrap();
+        let lines = expected.split_inclusive('\n');
+        let expected: String = lines.filter(|line| !line.starts_with('#')).collect();
         assert_eq!(paf_to_axt(&paf), expected);
         assert!(paf.lines().all(|line| line.contains("\tci:i:")));
     }
@@ -326,7 +329,7 @@ fn net_info_tells_of_every_chain() {
     let folder = Folder::new();
     let path = folder.0.join("info.tsv");
     let info = path.to_str().unwrap();
-    let (net, chain) = (fixture("syntenic.net"), fixture("in.chain"));
+    let (net, chain) = (fixture("noted.net"), fixture("in.chain"));
     let rbest = fixture("rbest.ref.net");
     let subset = ["subset", &net, &chain, "--split-on-insert", "--net-info"];
     let with_rbest = [&subset, &[info, "--rbest-net", &rbest][..]].concat();
@@ -335,6 +338,10 @@ fn net_info_tells_of_every_chain() {
     let mut lines = lines.lines();
     let header = "#chain\tid\tnet_level\tsyn_class\tis_rbest\tfill_score";
     assert_eq!(lines.next(), Some(header));
+    // The comments of the net, in its order.
+    let text = std::fs::read_to_string(&net).unwrap();
+    let comments: Vec<&str> = text.lines().filter(|line| line.starts_with('#')).collect();
+    assert!(comments.len() == 9 && lines.by_ref().take(9).eq(comments));
 
     let (fills, best) = (Fill::all("syntenic.net"), Fill::all("rbest.ref.net"));
     let headers = chains.lines().filter(|line| line.starts_with("chain "));
@@ -373,12 +380,15 @@ fn net_info_tells_of_every_chain() {
     // Without the best net nobody knows, and a NET without types has none.
     output(&[&subset, &[info][..]].concat());
     let lines = std::fs::read_to_string(info).unwrap();
-    assert!(lines.lines().skip(1).all(|line| line.contains("\t.\t")));
+    let rows = |line: &&str| !line.starts_with('#');
+    let mut unknown = lines.lines().filter(rows);
+    assert!(unknown.all(|line| line.contains("\t.\t")));
     let raw = fixture("raw.net");
     output(&["subset", &raw, &chain, "--net-info", info]);
     let lines = std::fs::read_to_string(info).unwrap();
-    assert!(lines.lines().skip(1).all(|line| line.contains("\t.\t.\t")));
-    assert!(lines.lines().count() > 60);
+    let mut unknown = lines.lines().filter(rows);
+    assert!(unknown.all(|line| line.contains("\t.\t.\t")));
+    assert!(lines.lines().filter(rows).count() > 60);
 }
 
 #[test]

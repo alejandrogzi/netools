@@ -3,6 +3,7 @@
 
 //! The alignments of a NET as axt, MAF or PAF.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::ops::Range;
 
@@ -117,6 +118,21 @@ impl<'a> Converter<'a> {
                 cuts
             });
         }
+        // The comments before each alignment.
+        let mut comments: BTreeMap<usize, Vec<u8>> = BTreeMap::new();
+        let mut before = 0;
+        for (n, section) in sections.iter().enumerate() {
+            if !section.comments.is_empty() && self.format != Format::Paf {
+                let text = comments.entry(before).or_default();
+                for line in &section.comments {
+                    text.extend_from_slice(line);
+                    text.push(b'\n');
+                }
+            }
+            if !self.sort {
+                before += cuts[n].len();
+            }
+        }
         let cuts = cuts.concat();
         if self.format == Format::Maf {
             out.write_all(b"##maf version=1 scoring=blastz\n")?;
@@ -124,10 +140,12 @@ impl<'a> Converter<'a> {
         write_in_order(&cuts, 64, out, |first, cuts, text| {
             let mut scratch = Scratch::default();
             for (n, cut) in cuts.iter().enumerate() {
+                text.extend_from_slice(comments.get(&(first + n)).map_or(b"", |text| text));
                 self.write_one(first + n, cut, chains, &mut scratch, text)?;
             }
             Ok::<_, ChainNetError>(())
         })?;
+        out.write_all(comments.get(&cuts.len()).map_or(b"", |text| text))?;
         Ok(cuts.len())
     }
 

@@ -12,7 +12,7 @@ use std::ops::Range;
 
 use super::chain::{ChainSet, PlacedChain};
 use crate::chainnet::{ChainNetError, Result};
-use crate::io::reader::{NetRef, NodeRef};
+use crate::io::reader::{NetRef, NodeRef, comment_lines};
 use crate::model::NetTypeKind;
 
 /// Which parts of the chains to take.
@@ -95,6 +95,9 @@ pub struct SectionPieces {
     pub reference_name: Vec<u8>,
     /// What its fills take.
     pub pieces: Vec<Piece>,
+    /// The comment lines of the NET that stand in it, and before the first section
+    /// those at the start of the file.
+    pub comments: Vec<Vec<u8>>,
 }
 
 impl SectionPieces {
@@ -103,6 +106,16 @@ impl SectionPieces {
         Self {
             reference_name: net.reference_name_bytes().to_vec(),
             pieces: pieces(net, options),
+            comments: Vec::new(),
+        }
+    }
+
+    /// The same with the comment lines of its text, as
+    /// [`map_path`](crate::ReaderOptionsBuilder::map_path) gives it.
+    pub fn with_text(net: &NetRef<'_>, text: &[u8], options: &SubsetOptions) -> Self {
+        Self {
+            comments: comment_lines(text).map(<[u8]>::to_vec).collect(),
+            ..Self::new(net, options)
         }
     }
 }

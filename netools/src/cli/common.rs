@@ -117,11 +117,11 @@ pub fn read_input(path: &str, ctx: &Ctx) -> crate::Result<Reader<Net>> {
 }
 
 /// Read a path or stdin (`-`) section by section, keeping what `each` makes of
-/// them. An empty input has no sections.
+/// them and their text. An empty input has no sections.
 pub fn map_input<R: Send>(
     path: &str,
     ctx: &Ctx,
-    each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+    each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
 ) -> CliResult<Vec<R>> {
     let builder = Reader::options()
         .parse_mode(ctx.parse_mode)

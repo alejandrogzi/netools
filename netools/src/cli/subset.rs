@@ -66,7 +66,9 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
         split_on_insert: args.split_on_insert,
         net_type: args.net_type.map(String::into_bytes),
     };
-    let mut sections = map_input(&args.net, ctx, |net| SectionPieces::new(&net, &options))?;
+    let mut sections = map_input(&args.net, ctx, |net, text| {
+        SectionPieces::with_text(&net, text, &options)
+    })?;
     let chains = used_chains(&args.chain, &sections)?;
     if args.skip_missing {
         for section in &mut sections {
@@ -110,12 +112,16 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
 
     if let Some(path) = &args.net_info {
         let rbest = match &args.rbest_net {
-            Some(path) => Some(map_input(path, ctx, |net| Territory::new([net]))?),
+            Some(path) => Some(map_input(path, ctx, |net, _| Territory::new([net]))?),
             None => None,
         };
         let rbest = rbest.map(|parts| parts.into_iter().collect::<Territory>());
         let mut out = Output::create(path, ctx.gzip)?;
         out.write_all(b"#chain\tid\tnet_level\tsyn_class\tis_rbest\tfill_score\n")?;
+        for line in sections.iter().flat_map(|section| &section.comments) {
+            out.write_all(line)?;
+            out.write_all(b"\n")?;
+        }
         write_in_order(&pieces, 16, &mut out, |first, pieces, text| {
             for (n, (name, piece)) in pieces.iter().enumerate() {
                 let class = piece.syn_class.map_or(".", |class| class.as_str());

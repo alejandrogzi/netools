@@ -1,3 +1,6 @@
+##gapPenalties=axtChain O=400 E=30 2
+##matrix=axtChain 16 91,-114 1
+##gapPenalties=axtChain O=400 E=30 0
 chain 2000 chr2 1000 + 156 513 chr1 3000 + 1062 1741 45
 11	102	0
 2	26	0

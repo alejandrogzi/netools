@@ -30,7 +30,8 @@ error: the NET was not made from these chains.
 
 ## `--net-info`
 
-One line for each chain of the output, in its order:
+After the names of the columns the lines of the NET that start with `#`, and then a
+line for each chain of the output, in its order:
 
 | Column | Meaning |
 |---|---|

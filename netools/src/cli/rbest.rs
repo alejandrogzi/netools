@@ -83,7 +83,7 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     let over = match &args.net {
         Some(net) => {
             let options = SubsetOptions::default();
-            let sections = map_input(net, ctx, |net| SectionPieces::new(&net, &options))?;
+            let sections = map_input(net, ctx, |net, _| SectionPieces::new(&net, &options))?;
             let chains = used_chains(&args.chain, &sections)?;
             let mut over = Vec::new();
             for section in &sections {

@@ -1,4 +1,13 @@
 ##maf version=1 scoring=blastz
+# a word 2
+#chain 5 1
+# a word 2
+#chain 5 1
+##gapPenalties=axtChain O=400 E=30 2
+##matrix=axtChain 16 91,-114 1
+##gapPenalties=axtChain O=400 E=30 0
+##matrix=axtChain 16 91,-114 0
+##matrix=axtChain 16 91,-114 0
 a score=-2421.000000
 s ref.chr1   28 100 + 1000 AcatccctgttgtgtagaaacttttttctaccGAGCACACTGGGCAGTTCGCAACCGACCATTAGTACGTAGTCCAATTTACGTTCTCTGCTCGCCGTGC
 s qry.chr1 1133 100 - 3000 atgtaatatgctcaaaaaaccgatcccttaaaagtcaagtatcaaaTCACATTGTCTGCGCAGTCCACGNNNNNNNNNNNNNNNNNNNNNNNNNGCGCCT

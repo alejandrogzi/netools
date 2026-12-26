@@ -231,16 +231,7 @@ impl Reader<Net> {
 
     /// The comment lines of the input, wherever they stand, without line ends.
     pub fn comments(&self) -> impl Iterator<Item = &[u8]> {
-        let bytes = self.store.bytes();
-        let first = bytes.starts_with(b"#").then_some(0);
-        first
-            .into_iter()
-            .chain(memchr::memmem::find_iter(bytes, b"\n#").map(|at| at + 1))
-            .map(|start| {
-                let line = &bytes[start..];
-                let line = &line[..memchr::memchr(b'\n', line).unwrap_or(line.len())];
-                line.strip_suffix(b"\r").unwrap_or(line)
-            })
+        comment_lines(self.store.bytes())
     }
 
     /// Iterate the sections in file order.
@@ -424,12 +415,16 @@ impl ReaderOptionsBuilder {
 
     /// Read a file one section at a time and keep only what `each` makes of it.
     ///
+    /// `each` gets the text of the section too, up to the next one. That of the
+    /// first section begins at the start of the file. [`comment_lines`] finds the
+    /// comment lines in it, which are no part of the section itself.
+    ///
     /// The results have the order of the sections. With `parallel`, as many
     /// sections are in memory as there are threads, never the whole NET.
     pub fn map_path<P: AsRef<Path>, R: Send>(
         self,
         path: P,
-        each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+        each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
         self.map_shared(open_path(path.as_ref())?, each)
     }
@@ -438,7 +433,7 @@ impl ReaderOptionsBuilder {
     pub fn map_owned_bytes<R: Send>(
         self,
         data: Vec<u8>,
-        each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+        each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
         let data = if is_gzip(&data) {
             decompress_gzip(&data)?
@@ -451,7 +446,7 @@ impl ReaderOptionsBuilder {
     fn map_shared<R: Send>(
         self,
         storage: SharedBytes,
-        each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+        each: impl Fn(NetRef<'_>, &[u8]) -> R + Sync + Send,
     ) -> Result<Vec<R>> {
         let config = self.options.parser_config();
         let spans = scan_sections(storage.as_bytes());
@@ -463,7 +458,8 @@ impl ReaderOptionsBuilder {
             return Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
                 .with_context(b"input exceeds the 4 GiB limit for 32-bit offsets"));
         }
-        parse_slice(&storage.as_bytes()[..first.start], 0, 1, config)?;
+        let start = first.start;
+        parse_slice(&storage.as_bytes()[..start], 0, 1, config)?;
         let one = |span: SectionSpan| -> Result<R> {
             let bytes = &storage.as_bytes()[span.start..span.end];
             let parsed = parse_slice(bytes, span.start as u32, span.start_line, config)?;
@@ -474,10 +470,12 @@ impl ReaderOptionsBuilder {
                 attrs: parsed.attrs,
                 extras: parsed.extras,
             };
-            Ok(each(NetRef {
+            let net = NetRef {
                 store: &store,
                 id: NetId::new(0),
-            }))
+            };
+            let from = if span.start == start { 0 } else { span.start };
+            Ok(each(net, &storage.as_bytes()[from..span.end]))
         };
         if self.options.parallel {
             crate::parallel::map(spans, one).into_iter().collect()
@@ -497,6 +495,17 @@ impl ReaderOptionsBuilder {
         let store = NetStore::parse(storage, config, self.options.parallel)?;
         Ok(Reader::from_store(store))
     }
+}
+
+/// The comment lines of a text, those that start with `#`, without line ends.
+pub fn comment_lines(text: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let first = text.starts_with(b"#").then_some(0);
+    let more = memchr::memmem::find_iter(text, b"\n#").map(|at| at + 1);
+    first.into_iter().chain(more).map(|start| {
+        let line = &text[start..];
+        let line = &line[..memchr::memchr(b'\n', line).unwrap_or(line.len())];
+        line.strip_suffix(b"\r").unwrap_or(line)
+    })
 }
 
 /// Load a path into shared storage, mmapping plain files and decompressing gzip.

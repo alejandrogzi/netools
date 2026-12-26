@@ -100,7 +100,9 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
         split_on_insert: !args.no_split,
         ..SubsetOptions::default()
     };
-    let sections = map_input(&args.net, ctx, |net| SectionPieces::new(&net, &options))?;
+    let sections = map_input(&args.net, ctx, |net, text| {
+        SectionPieces::with_text(&net, text, &options)
+    })?;
     let chains = used_chains(&args.chain, &sections)?;
     let (reference, query) = (Genome::open(&args.reference)?, Genome::open(&args.query)?);
 

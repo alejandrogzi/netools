@@ -1,3 +1,6 @@
+##gapPenalties=axtChain O=400 E=30 2
+##matrix=axtChain 16 91,-114 1
+##gapPenalties=axtChain O=400 E=30 0
 net qA 1500
  fill 0 88 chrUn_x - 1539 88 id 48 score 5000 ali 88
  fill 119 18 chrUn_x - 1986 18 id 28 score 12 ali 18

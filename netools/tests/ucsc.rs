@@ -329,34 +329,36 @@ fn convert_to_bed_is_net_to_bed() {
     to_bed(&fixture("q.syntenic.net"), &both, "q.gap5.fill30.bed");
 
     // Gaps that reach out of a fill, have no bases, or lie over each other; and a gap at
-    // the top with a fill in it: the depth decides, not the word.
+    // the top with a fill in it: the depth decides, not the word. The last section with
+    // records ends inside of two fills.
     let folder = Folder::new();
     let net = folder.0.join("in.net");
     std::fs::write(
         &net,
         "net r 1000\n fill 10 50 q + 20 90 id 1\n  gap 5 10 q + 40 10\n  gap 20 0 q + 40 10\n   \
          fill 20 0 z + 1 0 id 9\n  gap 30 10 q + 1 1\n   fill 32 7 y - 1 1 id 2\n    gap 33 3 y - 1 1\n  \
-         gap 35 25 q + 1 1\n#x\n gap 100 9 w + 1 1\n  fill 102 3 v + 1 1 id 4\nnet s 9\n",
+         gap 35 25 q + 1 1\n#x\n gap 100 9 w + 1 1\n  fill 102 3 v + 1 1 id 4\n \
+         fill 200 80 q + 1 80 id 5\n  gap 220 50 q + 20 50\n   fill 230 20 x + 1 20 id 6\nnet s 9\n",
     )
     .unwrap();
     let convert = ["convert", net.to_str().unwrap(), "--to", "bed"];
     for (more, answer) in [
         (
             "",
-            "10-60 5-15 20-20 20-20 30-40 32-39 33-36 35-60 100-109 102-105",
+            "10-60 5-15 20-20 20-20 30-40 32-39 33-36 35-60 100-109 102-105 200-280 220-270 230-250",
         ),
         (
             "--max-gap 0",
-            "10-5q 15-20q 20-20z 20-30q 32-33y 36-39y 40-35q 60-60q 100-102w 105-109w",
+            "10-5q 15-20q 20-20z 20-30q 32-33y 36-39y 40-35q 60-60q 100-102w 105-109w 200-220q 230-250x 270-280q",
         ),
         (
             "--max-gap 10",
-            "10-5q 20-20z 15-30q 32-39y 40-35q 60-60q 100-109w",
+            "10-5q 20-20z 15-30q 32-39y 40-35q 60-60q 100-109w 200-220q 230-250x 270-280q",
         ),
-        ("--min-fill 8", "10-60q 100-109w"),
+        ("--min-fill 8", "10-60q 100-109w 230-250x 200-280q"),
         (
             "--min-fill 7 --max-gap 3",
-            "10-5q 15-30q 32-33y 36-39y 40-35q 60-60q 100-102w 105-109w",
+            "10-5q 15-30q 32-33y 36-39y 40-35q 60-60q 100-102w 105-109w 200-220q 230-250x 270-280q",
         ),
     ] {
         let more: Vec<&str> = more.split_whitespace().collect();
@@ -791,6 +793,14 @@ fn is_rbest_selects_the_reciprocal_best_chains() {
             .collect();
         assert_eq!(runs.join(","), wanted, "{best}");
     }
+
+    // A part of one kind keeps the blocks of 0 bases at its ends.
+    let text = "chain 90 r 50 + 0 30 q 60 + 0 30 1\n0\t2\t2\n26\t2\t2\n0\n\n";
+    let chain = write("zeros.chain", text);
+    let subset = ["subset", &net, &chain, "--net-info", info];
+    let split = ["--split-on-rbest", "--rbest-chains", &chain];
+    assert_eq!(output(&[&subset[..], &split].concat()), text);
+    assert_eq!(flags(), [true]);
 
     // Reciprocal best chains of something else.
     let (net, chain) = (fixture("noted.net"), fixture("in.chain"));

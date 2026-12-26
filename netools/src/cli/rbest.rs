@@ -1,0 +1,129 @@
+// Copyright (c) 2026 Alejandro Gonzales-Irribarren <alejandrxgzi@gmail.com>
+// Distributed under the terms of the GNU General Public License v3.0.
+
+//! `netools rbest`.
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::Args as ClapArgs;
+
+use super::common::{CliResult, Ctx, Output, map_input, write_ucsc};
+use super::subset::used_chains;
+use crate::OwnedNet;
+use crate::align::{PlacedChain, SectionPieces, SubsetOptions, read_chains, reciprocal_best};
+use crate::chainnet::{ChainNetError, SequenceSizes};
+use crate::parallel::write_in_order;
+
+/// Reciprocal best chains and NETs (UCSC doRecipBest.pl).
+///
+/// The input is the over.chain of the reference, or all chains together with the
+/// NET made from them. Everything happens in memory.
+#[derive(Debug, ClapArgs)]
+pub struct Args {
+    /// Chains, plain or gzip: those a NET uses (over.chain), or with `--net` all.
+    chain: String,
+
+    /// NET on the reference made from the chains; they are cut to it first.
+    #[arg(long, value_name = "NET")]
+    net: Option<String>,
+
+    /// Ordered reference sizes in UCSC two-column form.
+    #[arg(
+        long,
+        value_name = "PATH",
+        required_unless_present = "reference_2bit",
+        conflicts_with = "reference_2bit"
+    )]
+    reference_sizes: Option<PathBuf>,
+
+    /// Read ordered reference sizes from a 2bit index.
+    #[arg(long, value_name = "PATH")]
+    reference_2bit: Option<PathBuf>,
+
+    /// Ordered query sizes in UCSC two-column form.
+    #[arg(
+        long,
+        value_name = "PATH",
+        required_unless_present = "query_2bit",
+        conflicts_with = "query_2bit"
+    )]
+    query_sizes: Option<PathBuf>,
+
+    /// Read ordered query sizes from a 2bit index.
+    #[arg(long, value_name = "PATH")]
+    query_2bit: Option<PathBuf>,
+
+    /// Output NET on the reference (`<ref>.<query>.rbest.net`).
+    #[arg(long, value_name = "PATH", required_unless_present_any = ["reference_chain", "query_net", "query_chain"])]
+    reference_net: Option<String>,
+
+    /// Output chains on the reference (`<ref>.<query>.rbest.chain`).
+    #[arg(long, value_name = "PATH")]
+    reference_chain: Option<String>,
+
+    /// Output NET on the query (`<query>.<ref>.rbest.net`).
+    #[arg(long, value_name = "PATH")]
+    query_net: Option<String>,
+
+    /// Output chains on the query (`<query>.<ref>.rbest.chain`).
+    #[arg(long, value_name = "PATH")]
+    query_chain: Option<String>,
+}
+
+pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let sizes = |table: &Option<PathBuf>, genome: &Option<PathBuf>| match (table, genome) {
+        (Some(path), _) => SequenceSizes::from_chrom_sizes(path),
+        (None, Some(path)) => SequenceSizes::from_twobit(path),
+        (None, None) => unreachable!("clap requires sizes"),
+    };
+    let reference_sizes = sizes(&args.reference_sizes, &args.reference_2bit)?;
+    let query_sizes = sizes(&args.query_sizes, &args.query_2bit)?;
+
+    let over = match &args.net {
+        Some(net) => {
+            let options = SubsetOptions::default();
+            let sections = map_input(net, ctx, |net| SectionPieces::new(&net, &options))?;
+            let chains = used_chains(&args.chain, &sections)?;
+            let mut over = Vec::new();
+            for section in &sections {
+                for piece in &section.pieces {
+                    over.push(chains.cut(piece, &section.reference_name)?);
+                }
+            }
+            over
+        }
+        None => {
+            let bytes = crate::io::reader::open_path(args.chain.as_ref())?;
+            read_chains(bytes.as_bytes(), |_| true)?.0
+        }
+    };
+    let best = reciprocal_best(over, &reference_sizes, &query_sizes)?;
+
+    let nets = |path: &Option<String>, nets: &[OwnedNet]| -> CliResult<()> {
+        let nets: Vec<_> = nets.iter().map(OwnedNet::as_ref).collect();
+        path.as_ref()
+            .map_or(Ok(()), |path| write_ucsc(path, ctx, [].into_iter(), &nets))
+    };
+    nets(&args.reference_net, &best.reference_nets)?;
+    nets(&args.query_net, &best.query_nets)?;
+    for (path, chains) in [
+        (&args.reference_chain, &best.reference_chains),
+        (&args.query_chain, &best.query_chains),
+    ] {
+        if let Some(path) = path {
+            write_chains(path, ctx, chains)?;
+        }
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+fn write_chains(path: &str, ctx: &Ctx, chains: &[PlacedChain]) -> CliResult<()> {
+    let mut out = Output::create(path, ctx.gzip)?;
+    write_in_order(chains, 16, &mut out, |_, chains, text| {
+        chains.iter().for_each(|chain| chain.write_to(text));
+        Ok::<_, ChainNetError>(())
+    })?;
+    out.finish()?;
+    Ok(())
+}

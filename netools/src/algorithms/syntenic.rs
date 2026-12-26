@@ -28,6 +28,7 @@ use crate::model::attributes::{KnownAttr, NetTypeKind, NetTypeRepr};
 use crate::model::ids::{NO_ATTRIBUTES, NO_NODE};
 use crate::model::node::NetNode;
 use crate::model::{Net, OwnedNet};
+use crate::parallel::map;
 
 impl Reader<Net> {
     /// Annotate every fill with `type`, `qOver`, `qFar` and `qDup`.
@@ -188,17 +189,6 @@ impl Duplicated {
     fn within(&self, range: Interval) -> u64 {
         self.below(range.end) - self.below(range.start)
     }
-}
-
-/// Applies `each` to every item, on several threads if there are any.
-fn map<T: Send, R: Send>(items: Vec<T>, each: impl Fn(T) -> R + Sync + Send) -> Vec<R> {
-    #[cfg(feature = "parallel")]
-    {
-        use rayon::prelude::*;
-        items.into_par_iter().map(each).collect()
-    }
-    #[cfg(not(feature = "parallel"))]
-    items.into_iter().map(each).collect()
 }
 
 #[cfg(test)]

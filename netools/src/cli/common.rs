@@ -8,7 +8,9 @@ use std::io::{self, BufWriter, Read, Write};
 
 use clap::ValueEnum;
 
-use crate::{FieldOrder, Net, NetRef, ParseMode, Reader, ValidationMode, Writer, WriterOptions};
+use crate::{
+    FieldOrder, Net, NetErrorKind, NetRef, ParseMode, Reader, ValidationMode, Writer, WriterOptions,
+};
 
 /// Error type used across CLI commands.
 pub type CliResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -111,6 +113,29 @@ pub fn read_input(path: &str, ctx: &Ctx) -> crate::Result<Reader<Net>> {
         builder.from_owned_bytes(data)
     } else {
         builder.from_path(path)
+    }
+}
+
+/// Read a path or stdin (`-`) section by section, keeping what `each` makes of
+/// them. An empty input has no sections.
+pub fn map_input<R: Send>(
+    path: &str,
+    ctx: &Ctx,
+    each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+) -> CliResult<Vec<R>> {
+    let builder = Reader::options()
+        .parse_mode(ctx.parse_mode)
+        .parallel(ctx.parallel);
+    let sections = if path == "-" {
+        let mut data = Vec::new();
+        io::stdin().read_to_end(&mut data)?;
+        builder.map_owned_bytes(data, each)
+    } else {
+        builder.map_path(path, each)
+    };
+    match sections {
+        Err(err) if err.kind() == NetErrorKind::EmptyInput => Ok(Vec::new()),
+        sections => sections.map_err(|err| format!("{path}: {err}").into()),
     }
 }
 

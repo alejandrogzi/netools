@@ -9,7 +9,6 @@ pub mod sequential;
 
 #[cfg(feature = "parallel")]
 pub mod parallel;
-#[cfg(feature = "parallel")]
 pub(crate) mod section_scan;
 
 pub use error::{NetError, NetErrorKind, Result};

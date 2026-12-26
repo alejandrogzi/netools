@@ -19,6 +19,8 @@ use std::path::Path;
 
 use chaintools::{Chain, Reader};
 
+#[cfg(feature = "align")]
+pub(crate) use build::{is_haplotype, validate_size};
 pub use error::{ChainNetError, Result};
 pub use sizes::{SequenceSize, SequenceSizes, SizeSource};
 
@@ -181,6 +183,17 @@ impl ChainNetBuilder {
 
     /// Construct the requested NET side(s) from chains in input order.
     pub fn build(&self, chains: &Reader<Chain>) -> Result<GeneratedNets> {
+        self.build_from(build::Input::Parsed(chains))
+    }
+
+    /// The same from chains that were changed in memory.
+    #[cfg(feature = "align")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "align")))]
+    pub fn build_placed(&self, chains: &[&crate::align::PlacedChain]) -> Result<GeneratedNets> {
+        self.build_from(build::Input::Placed(chains))
+    }
+
+    fn build_from(&self, chains: build::Input<'_>) -> Result<GeneratedNets> {
         let reference_sizes = self
             .reference_sizes
             .as_ref()

@@ -71,11 +71,10 @@ pub(crate) fn parse_document(bytes: &[u8], config: ParserConfig) -> Result<Parse
     })
 }
 
-/// Parse a single section slice (no empty-input check), for the parallel path.
+/// Parse a single section slice (no empty-input check).
 ///
 /// `base` is the slice's global byte offset and `start_line` the 1-based line
 /// number of the slice's first line, so spans and error positions are global.
-#[cfg(feature = "parallel")]
 pub(crate) fn parse_slice(
     bytes: &[u8],
     base: u32,

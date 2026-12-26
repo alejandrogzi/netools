@@ -43,11 +43,15 @@
 #![cfg_attr(docsrs, feature(doc_cfg))]
 
 pub mod algorithms;
+#[cfg(feature = "align")]
+#[cfg_attr(docsrs, doc(cfg(feature = "align")))]
+pub mod align;
 #[cfg(feature = "chainnet")]
 #[cfg_attr(docsrs, doc(cfg(feature = "chainnet")))]
 pub mod chainnet;
 pub mod io;
 pub mod model;
+mod parallel;
 pub mod parser;
 pub mod traversal;
 

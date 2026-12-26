@@ -17,6 +17,8 @@ use crate::model::ids::{NO_ATTRIBUTES, opt_node};
 use crate::model::node::NetNode;
 use crate::model::{Coord, Net, NetId, NetRange, NodeId, NodeKind, Section, Strand};
 use crate::parser::error::{NetError, NetErrorKind, Result};
+use crate::parser::section_scan::{SectionSpan, scan_sections};
+use crate::parser::sequential::parse_slice;
 use crate::parser::{ParseMode, Parsed, ParserConfig, parse_document};
 
 /// Maximum input size addressable by 32-bit spans.
@@ -420,6 +422,70 @@ impl ReaderOptionsBuilder {
         self.from_owned_bytes(data)
     }
 
+    /// Read a file one section at a time and keep only what `each` makes of it.
+    ///
+    /// The results have the order of the sections. With `parallel`, as many
+    /// sections are in memory as there are threads, never the whole NET.
+    pub fn map_path<P: AsRef<Path>, R: Send>(
+        self,
+        path: P,
+        each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+    ) -> Result<Vec<R>> {
+        self.map_shared(open_path(path.as_ref())?, each)
+    }
+
+    /// The same for a byte buffer.
+    pub fn map_owned_bytes<R: Send>(
+        self,
+        data: Vec<u8>,
+        each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+    ) -> Result<Vec<R>> {
+        let data = if is_gzip(&data) {
+            decompress_gzip(&data)?
+        } else {
+            data
+        };
+        self.map_shared(SharedBytes::from_vec(data), each)
+    }
+
+    fn map_shared<R: Send>(
+        self,
+        storage: SharedBytes,
+        each: impl Fn(NetRef<'_>) -> R + Sync + Send,
+    ) -> Result<Vec<R>> {
+        let config = self.options.parser_config();
+        let spans = scan_sections(storage.as_bytes());
+        let Some(first) = spans.first() else {
+            // Nothing, comments, or an error that the parser can explain.
+            return NetStore::parse(storage, config, false).map(|_| Vec::new());
+        };
+        if storage.len() as u64 > MAX_INPUT_LEN {
+            return Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
+                .with_context(b"input exceeds the 4 GiB limit for 32-bit offsets"));
+        }
+        parse_slice(&storage.as_bytes()[..first.start], 0, 1, config)?;
+        let one = |span: SectionSpan| -> Result<R> {
+            let bytes = &storage.as_bytes()[span.start..span.end];
+            let parsed = parse_slice(bytes, span.start as u32, span.start_line, config)?;
+            let store = NetStore {
+                storage: storage.clone(),
+                sections: parsed.sections,
+                nodes: parsed.nodes,
+                attrs: parsed.attrs,
+                extras: parsed.extras,
+            };
+            Ok(each(NetRef {
+                store: &store,
+                id: NetId::new(0),
+            }))
+        };
+        if self.options.parallel {
+            crate::parallel::map(spans, one).into_iter().collect()
+        } else {
+            spans.into_iter().map(one).collect()
+        }
+    }
+
     fn from_shared(self, storage: SharedBytes) -> Result<Reader<Net>> {
         let storage = if is_gzip(storage.as_bytes()) {
             SharedBytes::from_vec(decompress_gzip(storage.as_bytes())?)
@@ -434,7 +500,7 @@ impl ReaderOptionsBuilder {
 }
 
 /// Load a path into shared storage, mmapping plain files and decompressing gzip.
-fn open_path(path: &Path) -> Result<SharedBytes> {
+pub(crate) fn open_path(path: &Path) -> Result<SharedBytes> {
     #[cfg(feature = "mmap")]
     {
         let file = std::fs::File::open(path).map_err(NetError::from)?;

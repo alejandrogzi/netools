@@ -777,6 +777,13 @@ fn intern(bytes: &mut Vec<u8>, cache: &mut HashMap<Vec<u8>, Span>, value: &[u8])
     Ok(span)
 }
 
+/// Where the chains come from.
+pub(crate) enum Input<'a> {
+    Parsed(&'a Reader<Chain>),
+    #[cfg(feature = "align")]
+    Placed(&'a [&'a crate::align::PlacedChain]),
+}
+
 pub(crate) struct BuildProducts {
     pub(crate) reference: Vec<OwnedNet>,
     pub(crate) query: Vec<OwnedNet>,
@@ -788,10 +795,14 @@ pub(crate) fn generate(
     options: &ChainNetOptions,
     reference_sizes: &SequenceSizes,
     query_sizes: &SequenceSizes,
-    reader: &Reader<Chain>,
+    input: Input<'_>,
 ) -> Result<BuildProducts> {
     validate_options(options)?;
-    let chains = prepare_chains(options, reference_sizes, query_sizes, reader)?;
+    let chains = match input {
+        Input::Parsed(reader) => prepare_chains(options, reference_sizes, query_sizes, reader)?,
+        #[cfg(feature = "align")]
+        Input::Placed(chains) => prepare_placed(options, reference_sizes, query_sizes, chains)?,
+    };
     let build_reference = matches!(options.side, NetSide::ReferenceOnly | NetSide::Both);
     let build_query = matches!(options.side, NetSide::QueryOnly | NetSide::Both);
 
@@ -833,23 +844,10 @@ fn prepare_chains(
     reader: &Reader<Chain>,
 ) -> Result<Vec<PreparedChain>> {
     let mut prepared = Vec::with_capacity(reader.len());
-    let mut previous_score = None;
-    let mut ids = HashSet::with_capacity(reader.len());
+    let mut sequence = InputOrder::default();
 
     for chain in reader.chains() {
-        if options.validate_score_order
-            && previous_score.is_some_and(|previous| chain.score > previous)
-        {
-            return Err(ChainNetError::UnsortedScores {
-                chain_id: chain.id,
-                score: chain.score,
-                previous_score: previous_score.unwrap_or(chain.score),
-            });
-        }
-        previous_score = Some(chain.score);
-        if !ids.insert(chain.id) {
-            return Err(ChainNetError::DuplicateChainId(chain.id));
-        }
+        sequence.check(options, chain.id, chain.score)?;
         if chain.reference_strand != chaintools::Strand::Plus {
             return Err(ChainNetError::InvalidReferenceStrand(chain.id));
         }
@@ -968,7 +966,112 @@ fn prepare_chains(
     Ok(prepared)
 }
 
-fn validate_size(
+/// What has to hold from chain to chain: falling scores and new ids.
+#[derive(Default)]
+struct InputOrder {
+    previous_score: Option<i64>,
+    ids: HashSet<u64>,
+}
+
+impl InputOrder {
+    fn check(&mut self, options: &ChainNetOptions, chain_id: u64, score: i64) -> Result<()> {
+        if let Some(previous_score) = self.previous_score
+            && options.validate_score_order
+            && score > previous_score
+        {
+            return Err(ChainNetError::UnsortedScores {
+                chain_id,
+                score,
+                previous_score,
+            });
+        }
+        self.previous_score = Some(score);
+        if !self.ids.insert(chain_id) {
+            return Err(ChainNetError::DuplicateChainId(chain_id));
+        }
+        Ok(())
+    }
+}
+
+/// The same for chains whose blocks have positions already.
+#[cfg(feature = "align")]
+fn prepare_placed(
+    options: &ChainNetOptions,
+    reference_sizes: &SequenceSizes,
+    query_sizes: &SequenceSizes,
+    chains: &[&crate::align::PlacedChain],
+) -> Result<Vec<PreparedChain>> {
+    let mut order = InputOrder::default();
+    for chain in chains {
+        order.check(options, chain.id, chain.score)?;
+        for (sizes, which, side) in [
+            (reference_sizes, "reference", &chain.reference),
+            (query_sizes, "query", &chain.query),
+        ] {
+            validate_size(sizes, which, chain.id, &side.name, side.size)?;
+        }
+        let malformed = |reason| ChainNetError::MalformedBlocks {
+            chain_id: chain.id,
+            reason,
+        };
+        if chain.reference.strand == Strand::Reverse {
+            return Err(ChainNetError::InvalidReferenceStrand(chain.id));
+        }
+        if chain.blocks.iter().any(|block| block.size == 0) {
+            return Err(malformed("alignment block has zero size"));
+        }
+        let end = |start: u32, size: u32| start.checked_add(size);
+        let ordered = chain.blocks.windows(2).all(|pair| {
+            let size = pair[0].size;
+            end(pair[0].reference, size).is_some_and(|end| end <= pair[1].reference)
+                && end(pair[0].query, size).is_some_and(|end| end <= pair[1].query)
+        });
+        let ends = chain.blocks.first().zip(chain.blocks.last());
+        let bounded = ends.is_some_and(|(first, last)| {
+            let size = last.size;
+            [
+                (&chain.reference, first.reference, last.reference),
+                (&chain.query, first.query, last.query),
+            ]
+            .into_iter()
+            .all(|(side, first, last)| {
+                side.range.start == first
+                    && end(last, size) == Some(side.range.end)
+                    && side.range.end <= side.size
+            })
+        });
+        if !ordered || !bounded {
+            return Err(malformed("blocks do not fill the chain in order"));
+        }
+    }
+    Ok(crate::parallel::map(chains.to_vec(), |chain| {
+        PreparedChain {
+            score: chain.score,
+            reference_name: chain.reference.name.to_vec(),
+            reference_start: chain.reference.range.start,
+            reference_end: chain.reference.range.end,
+            query_name: chain.query.name.to_vec(),
+            query_size: chain.query.size,
+            query_strand: chain.query.strand,
+            query_start: chain.query.range.start,
+            query_end: chain.query.range.end,
+            id: chain.id,
+            blocks: chain
+                .blocks
+                .iter()
+                .map(|block| AbsoluteBlock {
+                    reference_start: block.reference,
+                    reference_end: block.reference + block.size,
+                    query_start: block.query,
+                    query_end: block.query + block.size,
+                })
+                .collect(),
+            total_aligned_bases: chain.blocks.iter().map(|b| u64::from(b.size)).sum(),
+        }
+    }))
+}
+
+pub(crate) fn validate_size(
     sizes: &SequenceSizes,
     side: &'static str,
     chain_id: u64,
@@ -1096,7 +1199,7 @@ struct SectionProducts {
     raw_net: Option<OwnedNet>,
 }
 
-fn is_haplotype(name: &[u8]) -> bool {
+pub(crate) fn is_haplotype(name: &[u8]) -> bool {
     name.windows(4)
         .any(|window| window == b"_hap" || window == b"_alt")
 }

@@ -28,11 +28,13 @@ parallel = ["dep:rayon", "chaintools?/parallel"]
 index = []
 write = []
 chainnet = ["dep:chaintools", "dep:twobit"]
+align = ["chainnet", "chaintools/sequence"]
 cli = [
     "dep:clap",
     "dep:log",
     "dep:simple_logger",
     "dep:num_cpus",
+    "align",
     "chainnet",
     "parallel",
     "write",

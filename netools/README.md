@@ -32,17 +32,17 @@ semantic: each child is indented one space deeper than its parent.
 
 ## Installation
 
-This crate is not published. Add it by path or git dependency:
+The library:
 
 ```toml
 [dependencies]
-netools = { path = "path/to/netools" }
+netools = "0.0.5"
 ```
 
-Build the CLI:
+The command:
 
 ```sh
-cargo build --release --features cli
+cargo install netools --features cli
 ```
 
 ## Features

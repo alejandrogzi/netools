@@ -277,8 +277,8 @@ UCSC-compatible default), `retain-ancestors` (keep matching paths), and
 ## Performance & gzip limitations
 
 Parsing is `O(bytes + nodes + attributes)` with a handful of arena allocations
-and no per-token `String`s. Coordinates are 32-bit (`u32`), so a single input is
-limited to 4 GiB; chain ids are 64-bit. With ordinary gzip, decompression is not
+and no per-token `String`s. Coordinates are 32-bit (`u32`) and chain ids 64-bit. An
+input can have up to 1 TiB of text and 4 billion records. With ordinary gzip, decompression is not
 random-access and section-level parallelism only applies after decompression;
 `mmap` maps the *compressed* bytes, which must still be inflated before parsing.
 

@@ -786,10 +786,12 @@ fn intern(bytes: &mut Vec<u8>, cache: &mut HashMap<Vec<u8>, Span>, value: &[u8])
     if let Some(span) = cache.get(value) {
         return Ok(*span);
     }
-    let start = u32::try_from(bytes.len()).map_err(|_| ChainNetError::ExcessiveNodes)?;
+    let start = bytes.len();
     bytes.extend_from_slice(value);
-    let end = u32::try_from(bytes.len()).map_err(|_| ChainNetError::ExcessiveNodes)?;
-    let span = Span::new(start, end);
+    if value.len() > Span::MAX_LEN || bytes.len() as u64 > Span::MAX_BUFFER {
+        return Err(ChainNetError::ExcessiveNodes);
+    }
+    let span = Span::new(start, bytes.len());
     cache.insert(value.to_vec(), span);
     Ok(span)
 }

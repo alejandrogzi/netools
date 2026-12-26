@@ -175,7 +175,21 @@ pub(crate) fn parse_slice(
     part: Range<usize>,
     config: ParserConfig,
 ) -> Result<Parsed> {
-    Doc::new(bytes, part, config, Parsed::default()).run()
+    let parsed = Doc::new(bytes, part, config, Parsed::default()).run()?;
+    check_counts([
+        parsed.nodes.len(),
+        parsed.extras.len(),
+        parsed.sections.len(),
+    ])?;
+    Ok(parsed)
+}
+
+/// Checks that the arenas are not longer than their indices can say.
+pub(crate) fn check_counts(counts: [usize; 3]) -> Result<()> {
+    if counts.iter().any(|&count| count > MAX_NODES as usize) {
+        return Err(NetError::new(NetErrorKind::ExcessiveNodes, 0, 0, 0));
+    }
+    Ok(())
 }
 
 /// Mutable parser state for one part of an input.
@@ -212,7 +226,7 @@ impl Line<'_> {
     /// Where a token of the line is in the input.
     #[inline]
     fn span(&self, token: (usize, usize)) -> Span {
-        Span::new((self.start + token.0) as u32, (self.start + token.1) as u32)
+        Span::new(self.start + token.0, self.start + token.1)
     }
 
     /// Build a positioned error, attaching the current net name if known.
@@ -228,6 +242,13 @@ impl Line<'_> {
         }
         err
     }
+}
+
+/// Whether a line has a token that is too long for a [`Span`].
+#[inline]
+fn has_long_token(line: &[u8]) -> bool {
+    line.len() > Span::MAX_LEN
+        && Tokens::new(line, 0).any(|(start, end)| end - start > Span::MAX_LEN)
 }
 
 /// Whether a line at column zero opens a new section.
@@ -288,7 +309,7 @@ impl<'a, S: Sink<'a>> Doc<'a, S> {
                 start: pos,
             };
 
-            if line.len() > self.config.max_line_length {
+            if line.len() > self.config.max_line_length || has_long_token(line) {
                 return Err(at.error(NetErrorKind::LineTooLong, 0, b""));
             }
 

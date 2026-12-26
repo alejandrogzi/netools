@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use crate::io::compression::{decompress_gzip, is_gzip};
 use crate::model::Span;
-use crate::parser::error::Result;
+use crate::parser::error::{NetError, NetErrorKind, Result};
 
 /// Reference-counted backing buffer shared by every slice from one reader.
 #[derive(Clone)]
@@ -57,6 +57,15 @@ impl SharedBytes {
         }
     }
 
+    /// Checks that spans can refer to all of it.
+    pub(crate) fn check_len(&self) -> Result<()> {
+        if self.len() as u64 <= Span::MAX_BUFFER {
+            return Ok(());
+        }
+        Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
+            .with_context(b"input exceeds the limit of 1 TiB"))
+    }
+
     /// Length of the backing buffer.
     #[inline]
     pub(crate) fn len(&self) -> usize {
@@ -68,8 +77,7 @@ impl SharedBytes {
     pub(crate) fn slice(&self, span: Span) -> ByteSlice {
         ByteSlice {
             storage: self.clone(),
-            start: span.start,
-            end: span.end,
+            span,
         }
     }
 }
@@ -96,22 +104,14 @@ impl fmt::Debug for SharedBytes {
 #[derive(Clone)]
 pub struct ByteSlice {
     storage: SharedBytes,
-    start: u32,
-    end: u32,
+    span: Span,
 }
 
 impl ByteSlice {
     /// The referenced bytes.
     #[inline]
     pub fn as_bytes(&self) -> &[u8] {
-        let bytes = self.storage.as_bytes();
-        let start = self.start as usize;
-        let end = self.end as usize;
-        if start <= end && end <= bytes.len() {
-            &bytes[start..end]
-        } else {
-            &[]
-        }
+        self.span.resolve(self.storage.as_bytes())
     }
 
     /// The referenced bytes as UTF-8, or `None` if not valid UTF-8.
@@ -135,7 +135,7 @@ impl ByteSlice {
     /// Whether the slice is empty.
     #[inline]
     pub fn is_empty(&self) -> bool {
-        self.end <= self.start
+        self.span.is_empty()
     }
 }
 

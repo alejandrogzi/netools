@@ -32,6 +32,9 @@ byte. All of this works with chaintools 0.0.14.
 
 ### Changed
 
+- **A NET can be larger than 4 GiB**, up to 1 TiB. A record takes the same memory as
+  before: the places of names have 40 bits in 8 bytes, next to 24 for the length. A name
+  of 16 MiB or more is an error.
 - The parser reads the counts at the end of a record only once if the next record has
   the same, and finds the sections without a look at every line; the writer formats
   numbers itself. All commands gain, the output is the same.

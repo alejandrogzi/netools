@@ -55,15 +55,12 @@ impl NetIndex {
 
     fn from_storage(storage: SharedBytes) -> Result<NetIndex> {
         let bytes = storage.as_bytes();
-        if bytes.len() as u64 > u32::MAX as u64 {
-            return Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
-                .with_context(b"input exceeds the 4 GiB limit"));
-        }
+        storage.check_len()?;
 
         // Collect header positions with name span and size.
         struct Header {
             start: usize,
-            name: Span,
+            name: (usize, usize),
             size: Coord,
         }
         let mut headers: Vec<Header> = Vec::new();
@@ -83,7 +80,7 @@ impl NetIndex {
                 let name = toks.next();
                 let size_tok = toks.next();
                 let (name, size_tok) = match (name, size_tok) {
-                    (Some(n), Some(s)) => (n, s),
+                    (Some(n), Some(s)) if n.1 - n.0 <= Span::MAX_LEN => (n, s),
                     _ => {
                         return Err(NetError::new(
                             NetErrorKind::InvalidNetHeader,
@@ -98,7 +95,7 @@ impl NetIndex {
                 })?;
                 headers.push(Header {
                     start: pos,
-                    name: Span::new((pos + name.0) as u32, (pos + name.1) as u32),
+                    name: (pos + name.0, pos + name.1),
                     size,
                 });
             }
@@ -111,11 +108,12 @@ impl NetIndex {
         for (i, header) in headers.iter().enumerate() {
             let byte_end = headers.get(i + 1).map_or(bytes.len(), |h| h.start) as u64;
             let net_id = NetId::new(i as u32);
-            let name_bytes = header.name.resolve(bytes).to_vec();
+            let name = Span::new(header.name.0, header.name.1);
+            let name_bytes = name.resolve(bytes).to_vec();
             by_reference.entry(name_bytes).or_insert(net_id);
             spans.push(NetSpan {
                 net_id,
-                reference_name: storage.slice(header.name),
+                reference_name: storage.slice(name),
                 reference_size: header.size,
                 byte_start: header.start as u64,
                 byte_end,

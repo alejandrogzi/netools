@@ -15,13 +15,10 @@ use crate::model::attributes::{AttributeView, ExtraAttribute, NodeAttributes};
 use crate::model::ids::{NO_ATTRIBUTES, opt_node};
 use crate::model::node::NetNode;
 use crate::model::{Coord, Net, NetId, NetRange, NodeId, NodeKind, Section, Strand};
-use crate::parser::error::{NetError, NetErrorKind, Result};
+use crate::parser::error::{NetError, Result};
 use crate::parser::section_scan::{SectionSpan, scan_sections};
 use crate::parser::sequential::parse_slice;
 use crate::parser::{ParseMode, Parsed, ParserConfig, parse_document};
-
-/// Maximum input size addressable by 32-bit spans.
-const MAX_INPUT_LEN: u64 = u32::MAX as u64;
 
 /// Shared backing owned by a [`Reader`]: the byte buffer plus the contiguous
 /// section, node, attribute, and extra-attribute arenas.
@@ -118,10 +115,7 @@ impl NetStore {
         config: ParserConfig,
         parallel: bool,
     ) -> Result<NetStore> {
-        if storage.len() as u64 > MAX_INPUT_LEN {
-            return Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
-                .with_context(b"input exceeds the 4 GiB limit for 32-bit offsets"));
-        }
+        storage.check_len()?;
         let parsed = parse_bytes(storage.as_bytes(), config, parallel)?;
         Ok(NetStore {
             storage,
@@ -445,10 +439,7 @@ impl ReaderOptionsBuilder {
             NetStore::parse(storage.clone(), config, false)?;
             return Ok(vec![each(None, storage.as_bytes())]);
         };
-        if storage.len() as u64 > MAX_INPUT_LEN {
-            return Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
-                .with_context(b"input exceeds the 4 GiB limit for 32-bit offsets"));
-        }
+        storage.check_len()?;
         let start = first.start;
         parse_slice(storage.as_bytes(), 0..start, config)?;
         let one = |span: SectionSpan| -> Result<R> {
@@ -862,5 +853,82 @@ impl std::fmt::Debug for NodeRef<'_> {
             .field("reference", &self.reference_range())
             .field("query_name", &self.query_name().to_string_lossy())
             .finish()
+    }
+}
+
+#[cfg(all(test, unix, target_pointer_width = "64", feature = "write"))]
+mod tests {
+    use super::*;
+    use crate::{FieldOrder, NetErrorKind, NetType, Writer, WriterOptions};
+
+    const TEXT: &str = "net chrA 1000\n fill 1 100 chrB + 5 100 id 1 score 7 ali 5 type odd some key\n  \
+                        gap 20 30 chrC - 25 30\nnet chrD 9\n fill 2 3 chrE + 4 5 id 6 score 7 ali 8\n";
+
+    /// The end of a text of more than 4 GiB. The memory in front of it is never touched,
+    /// so it costs nothing.
+    #[test]
+    fn a_net_beyond_4_gib() {
+        // The first of them ends right behind the border, in the name of a query.
+        let border = TEXT.find("hrB").unwrap();
+        for start in [(1 << 32) - border, 1 << 32, (5 << 30) + 1] {
+            let mut bytes = vec![0; start + TEXT.len()];
+            bytes[start..].copy_from_slice(TEXT.as_bytes());
+            let part = start..bytes.len();
+            let parsed = parse_slice(&bytes, part, ReaderOptions::default().parser_config());
+            let parsed = parsed.unwrap();
+            let mut reader = Reader::from_store(NetStore {
+                storage: SharedBytes::from_vec(bytes),
+                sections: parsed.sections,
+                nodes: parsed.nodes,
+                attrs: parsed.attrs,
+                extras: parsed.extras,
+            });
+
+            let net = reader.nets().next().unwrap();
+            let names: Vec<_> = net.preorder().map(|node| node.query_name()).collect();
+            assert_eq!(names, [&b"chrB"[..], b"chrC"]);
+            let fill = net.roots().next().unwrap().attributes();
+            assert_eq!(fill.net_type(), Some(NetType::Other(b"odd")));
+            assert_eq!(
+                fill.extras().collect::<Vec<_>>(),
+                [(&b"some"[..], &b"key"[..])]
+            );
+            let text: String = reader.nets().map(|net| net.to_net_string()).collect();
+            assert_eq!(text, TEXT);
+            // A copy has a small text of its own.
+            let copies: Vec<_> = reader.nets().map(|net| net.to_owned()).collect();
+            let text: String = copies.iter().map(|net| net.to_net_string()).collect();
+            assert_eq!(text, TEXT);
+
+            reader.annotate_synteny();
+            let mut out = Vec::new();
+            let options = WriterOptions {
+                field_order: FieldOrder::Ucsc,
+                ..WriterOptions::default()
+            };
+            let mut writer = Writer::with_options(&mut out, options);
+            reader.nets().for_each(|net| writer.write_net(net).unwrap());
+            let text = TEXT.replace("ali 5 type odd some key", "ali 5 qDup 0 type top");
+            let text = text.replace("ali 8", "ali 8 qDup 0 type top");
+            assert_eq!(String::from_utf8(out).unwrap(), text);
+        }
+    }
+
+    /// A name of 16 MiB or more is an error, even if lines may be longer.
+    #[test]
+    fn the_longest_name() {
+        for (len, is_fine) in [((1 << 24) - 1, true), (1 << 24, false)] {
+            let name = "q".repeat(len);
+            let net = format!("net r 100\n fill 1 2 {name} + 3 4 id 1\n");
+            let options = Reader::options().max_line_length(usize::MAX);
+            match options.from_owned_bytes(net.into_bytes()) {
+                Ok(reader) => {
+                    let net = reader.nets().next().unwrap();
+                    let fill = net.roots().next().unwrap();
+                    assert!(is_fine && fill.query_name_bytes() == name.as_bytes());
+                }
+                Err(err) => assert!(!is_fine && err.kind() == NetErrorKind::LineTooLong),
+            }
+        }
     }
 }

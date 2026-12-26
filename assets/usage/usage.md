@@ -494,5 +494,5 @@ error with the smallest byte offset is reported.
 | `align` | | cutting, reciprocal best and conversion (implies `chainnet`) |
 | `cli` | | the `netools` binary (implies `align parallel write index gzip`) |
 
-Coordinates are 32-bit (`u32`); a single input is limited to 4 GiB. Chain ids
-are 64-bit.
+Coordinates are 32-bit (`u32`) and chain ids 64-bit. An input can have up to 1 TiB
+of text and 4 billion records; a name in it must be shorter than 16 MiB.

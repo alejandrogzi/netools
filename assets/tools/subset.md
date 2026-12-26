@@ -39,17 +39,26 @@ line for each chain of the output, in its order:
 | `id` | its id |
 | `net_level` | 1 for a fill at the top, 2 for one in a gap of that, and so on |
 | `syn_class` | `top`, `syn`, `inv`, `nonSyn`, or `.` if the NET has no types |
-| `is_rbest` | 1 if all its blocks are in fills of the same chain in the reciprocal best NET, else 0; `.` without `--rbest-net` |
+| `is_rbest` | 1 if all its blocks lie in the ranges of fills of the same chain in the reciprocal best NET, else 0; `.` without `--rbest-net` |
 | `fill_score` | score of the whole fill |
 
 `chaintools convert --to table --layer net` (chaintools 0.0.15) takes both files.
 
+`is_rbest` is not the content of the reciprocal best chains: the range of a fill
+includes its gaps, and an output chain has the flag as a whole. For hg38 and mm39
+0.42 % of the flagged bases are not in the reciprocal best chains, and 0.33 % of the
+bases of these are not flagged. For the reciprocal best alignments themselves, take
+their own NET and chains: see the examples.
+
 ## Examples
 
 ```sh
-netools subset hg38.mm39.net hg38.mm39.all.chain.gz -o hg38.mm39.over.chain
+netools subset hg38.mm39.net hg38.mm39.all.chain.gz -o hg38.mm39.subset.chain
 netools subset hg38.mm39.net hg38.mm39.all.chain.gz --split-on-insert \
   --rbest-net hg38.mm39.rbest.net --net-info net.tsv -o net.chain
+# the reciprocal best alignments alone
+netools subset hg38.mm39.rbest.net hg38.mm39.rbest.chain --split-on-insert \
+  --net-info rbest.tsv -o rbest.chain
 ```
 
 ## Global flags

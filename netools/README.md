@@ -255,8 +255,8 @@ netools net --chain input.chain \
   --reference-net cleaner.net \
   --preset ccr
 netools syntenic noClass.net -o hg38.mm39.net
-netools subset hg38.mm39.net hg38.mm39.all.chain -o hg38.mm39.over.chain
-netools rbest hg38.mm39.over.chain --reference-2bit hg38.2bit --query-2bit mm39.2bit \
+netools subset hg38.mm39.net hg38.mm39.all.chain -o hg38.mm39.subset.chain
+netools rbest hg38.mm39.subset.chain --reference-2bit hg38.2bit --query-2bit mm39.2bit \
   --reference-net hg38.mm39.rbest.net --reference-chain hg38.mm39.rbest.chain
 netools convert hg38.mm39.net hg38.mm39.all.chain --to maf -r hg38.2bit -q mm39.2bit \
   --reference-prefix hg38. --query-prefix mm39. -o hg38.mm39.sing.maf
@@ -264,7 +264,10 @@ netools convert hg38.mm39.net hg38.mm39.all.chain --to maf -r hg38.2bit -q mm39.
 
 `syntenic`, `subset`, `rbest` and `convert` write the same bytes as UCSC's
 `netSyntenic`, `netChainSubset`, `doRecipBest.pl` and `netToAxt | axtSort |
-axtToMaf`.
+axtToMaf`. The `over.chain` files that UCSC publishes are not the output of `subset`
+but of `chainStitchId` after it, which joins the parts of a chain again; `rbest`
+takes both. `net` and `rbest` refuse chains with a block of 0 bases, which
+`chainNet` accepts.
 
 Tree-aware filter policies are explicit: `prune` (drop failing subtrees,
 UCSC-compatible default), `retain-ancestors` (keep matching paths), and

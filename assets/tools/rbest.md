@@ -16,6 +16,9 @@ netools rbest <CHAIN> [--net <NET>]
 `CHAIN` has the chains that a NET uses, like the liftOver files of UCSC. With
 `--net` it has all chains, and they are cut to that NET first.
 
+A chain with a block of 0 bases is an error, as in `netools net`; the programs of
+UCSC accept it.
+
 ## What it does
 
 1. Join the parts of each chain (`chainStitchId`), swap them and sort them by score.

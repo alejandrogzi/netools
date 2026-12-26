@@ -391,6 +391,80 @@ fn net_info_tells_of_every_chain() {
     assert!(lines.lines().filter(rows).count() > 60);
 }
 
+/// A fill that ends where the next block of its chain begins, with a gap of the
+/// query alone between: the answers are those of the UCSC programs too.
+#[test]
+fn a_fill_ends_where_the_next_block_begins() {
+    let folder = Folder::new();
+    let write = |name: &str, text: &str| {
+        let path = folder.0.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let chain = write(
+        "in.chain",
+        "chain 5000 r 60 + 0 60 q 62 + 0 62 1\n20\t0\t5\n20\t3\t0\n17\n\n",
+    );
+    let net = write(
+        "in.net",
+        "net r 60\n fill 0 20 q + 0 20 id 1 score 900 ali 20\n \
+         fill 20 23 q + 25 20 id 1 score 700 ali 20\n fill 43 7 q + 45 7 id 1 score 700 ali 7\n",
+    );
+    let r = write(
+        "r.fa",
+        ">r\nCCGTAATGCCTTTCCCTAACAGAGTTTTTCGAACTCGTGTTGTCGAGCGACGGAATTAGA\n",
+    );
+    let q = write(
+        "q.fa",
+        ">q\nCCGTAATGCCTTTCCCTAACGATTAAGAGTTTTTCGAACTCGTGTCGAGCGACGGAATTAGA\n",
+    );
+    assert_eq!(
+        output(&["subset", &net, &chain]),
+        "chain 1667 r 60 + 0 20 q 62 + 0 20 1\n20\n\n\
+         chain 1667 r 60 + 20 40 q 62 + 25 45 1\n20\n\n\
+         chain 583 r 60 + 43 50 q 62 + 45 52 1\n7\n\n"
+    );
+    assert_eq!(
+        output(&["convert", &net, &chain, "-r", &r, "-q", &q, "--to", "axt"]),
+        "0 r 1 20 q 1 20 + 1910\nCCGTAATGCCTTTCCCTAAC\nCCGTAATGCCTTTCCCTAAC\n\n\
+         1 r 21 40 q 26 45 + 1892\nAGAGTTTTTCGAACTCGTGT\nAGAGTTTTTCGAACTCGTGT\n\n\
+         2 r 44 50 q 46 52 + 682\nCGAGCGA\nCGAGCGA\n\n"
+    );
+}
+
+/// Alignments that begin at the same base come out in the reverse of their order,
+/// as from `axtSort`. A usual NET has none: this one is two in one file.
+#[test]
+fn alignments_with_the_same_start() {
+    let folder = Folder::new();
+    let write = |name: &str, text: &str| {
+        let path = folder.0.join(name);
+        std::fs::write(&path, text).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let chain = write(
+        "in.chain",
+        "chain 5000 r 20 + 0 20 q 30 + 0 20 1\n20\n\nchain 900 r 20 + 0 15 q 30 - 3 18 2\n15\n\n\
+         chain 800 r 20 + 0 12 q 30 + 18 30 3\n12\n\n",
+    );
+    let net = write(
+        "in.net",
+        "net r 20\n fill 0 20 q + 0 20 id 1\n fill 0 15 q - 12 15 id 2\n\
+         net r 20\n fill 0 12 q + 18 12 id 3\n",
+    );
+    let r = write("r.fa", ">r\nCCGTAATGCCTTTCCCTAAC\n");
+    let q = write("q.fa", ">q\nCCGTAATGCCTTTCCCTAACGATTAAGAGT\n");
+    let args = [
+        "convert", &net, &chain, "-r", &r, "-q", &q, "--to", "axt", "--sort",
+    ];
+    let axt = output(&args);
+    let heads: Vec<&str> = axt.lines().step_by(4).collect();
+    assert_eq!(heads.len(), 3);
+    assert!(heads[0].starts_with("0 r 1 12 q 19 30 + "), "{axt}");
+    assert!(heads[1].starts_with("1 r 1 15 q 4 18 - "), "{axt}");
+    assert!(heads[2].starts_with("2 r 1 20 q 1 20 + "), "{axt}");
+}
+
 #[test]
 fn comments_come_first() {
     let folder = Folder::new();

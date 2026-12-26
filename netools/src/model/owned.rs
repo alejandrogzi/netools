@@ -33,6 +33,11 @@ impl OwnedNet {
         OwnedNet { store }
     }
 
+    #[inline]
+    pub(crate) fn store_mut(&mut self) -> &mut NetStore {
+        &mut self.store
+    }
+
     /// Parse a byte buffer that contains a single section.
     ///
     /// If the buffer contains more than one section, only the first is kept.

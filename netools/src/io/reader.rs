@@ -24,6 +24,7 @@ const MAX_INPUT_LEN: u64 = u32::MAX as u64;
 
 /// Shared backing owned by a [`Reader`]: the byte buffer plus the contiguous
 /// section, node, attribute, and extra-attribute arenas.
+#[derive(Clone)]
 pub(crate) struct NetStore {
     pub(crate) storage: SharedBytes,
     pub(crate) sections: Vec<Section>,
@@ -147,7 +148,7 @@ fn parse_bytes(bytes: &[u8], config: ParserConfig, parallel: bool) -> Result<Par
 /// The type parameter names the record format; only [`Net`] is supported. Use
 /// [`Reader::<Net>::from_path`](Reader::from_path) to read a file.
 pub struct Reader<T = Net> {
-    store: Arc<NetStore>,
+    pub(crate) store: Arc<NetStore>,
     _marker: PhantomData<T>,
 }
 
@@ -224,6 +225,20 @@ impl Reader<Net> {
     #[inline]
     pub fn node_count(&self) -> usize {
         self.store.nodes.len()
+    }
+
+    /// The comment lines of the input, wherever they stand, without line ends.
+    pub fn comments(&self) -> impl Iterator<Item = &[u8]> {
+        let bytes = self.store.bytes();
+        let first = bytes.starts_with(b"#").then_some(0);
+        first
+            .into_iter()
+            .chain(memchr::memmem::find_iter(bytes, b"\n#").map(|at| at + 1))
+            .map(|start| {
+                let line = &bytes[start..];
+                let line = &line[..memchr::memchr(b'\n', line).unwrap_or(line.len())];
+                line.strip_suffix(b"\r").unwrap_or(line)
+            })
     }
 
     /// Iterate the sections in file order.

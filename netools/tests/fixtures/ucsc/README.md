@@ -1,0 +1,38 @@
+# Answers of the UCSC programs
+
+`in.chain`, `r.fa` and `q.fa` are random (60 chains, five reference and five
+query sequences, soft-masked bases and runs of N, both strands, gaps on one and
+on both sides, query names with `_hap`). Nothing in them is real. The other
+files are what the programs of
+<https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/> made of them:
+
+```bash
+faToTwoBit r.fa r.2bit; faToTwoBit q.fa q.2bit
+chainNet -minSpace=1 -minScore=0 in.chain r.sizes q.sizes raw.net q.raw.net
+netSyntenic raw.net syntenic.net
+netSyntenic q.raw.net q.syntenic.net
+netChainSubset -gapOut=subset.gaps syntenic.net in.chain subset.chain
+netChainSubset -splitOnInsert syntenic.net in.chain subset.split.chain
+netChainSubset -wholeChains syntenic.net in.chain subset.whole.chain
+netChainSubset -type=nonSyn syntenic.net in.chain subset.nonSyn.chain
+netToAxt syntenic.net in.chain r.2bit q.2bit net.axt
+netToAxt -noSplit syntenic.net in.chain r.2bit q.2bit net.nosplit.axt
+netToAxt -maxGap=20 syntenic.net in.chain r.2bit q.2bit net.gap20.axt
+axtSort net.axt net.sorted.axt
+axtToMaf -tPrefix=ref. -qPrefix=qry. net.sorted.axt r.sizes q.sizes net.maf
+```
+
+The files of the reciprocal best come from the commands of `doRecipBest.pl`:
+
+```bash
+netChainSubset syntenic.net in.chain stdout | chainStitchId stdin over.chain
+chainStitchId over.chain stdout | chainSwap stdin stdout | chainSort stdin tBest.chain
+chainPreNet tBest.chain q.sizes r.sizes stdout \
+  | chainNet -minSpace=1 -minScore=0 stdin q.sizes r.sizes stdout /dev/null \
+  | netSyntenic stdin rbest.qry.net
+netChainSubset rbest.qry.net tBest.chain stdout | chainStitchId stdin rbest.qry.chain
+chainSwap rbest.qry.chain stdout | chainSort stdin rbest.ref.chain
+chainPreNet rbest.ref.chain r.sizes q.sizes stdout \
+  | chainNet -minSpace=1 -minScore=0 stdin r.sizes q.sizes stdout /dev/null \
+  | netSyntenic stdin rbest.ref.net
+```

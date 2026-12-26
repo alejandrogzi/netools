@@ -9,9 +9,11 @@
 pub mod chain_context;
 pub mod filter;
 pub mod stats;
+pub mod syntenic;
 
 pub use chain_context::{
     AlignmentSpan, AlignmentSpanIndex, ChainOccurrence, FillContext, NestedFillGapContext,
 };
 pub use filter::{NetPredicate, TreeFilterPolicy};
 pub use stats::Stats;
+pub use syntenic::annotate_synteny;

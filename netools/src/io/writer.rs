@@ -37,9 +37,13 @@ pub enum IndentationStyle {
 /// Ordering of optional fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FieldOrder {
-    /// Documented fields in canonical UCSC order, then preserved unknowns.
+    /// Every documented field that is present, then preserved unknowns.
     #[default]
     Canonical,
+    /// What the UCSC net programs write, byte for byte: `qOver` before `qFar`,
+    /// no undocumented fields, no `score` or `ali` that is not positive, no
+    /// negative count, and `fill` or `gap` by whether there is a chain id.
+    Ucsc,
 }
 
 /// Options controlling serialisation.
@@ -180,15 +184,62 @@ fn write_attribute<W: Write>(
     }
 }
 
+/// Write the optional attributes as [`FieldOrder::Ucsc`] says.
+fn write_ucsc_attributes<W: Write>(out: &mut W, attrs: &AttributeView<'_>) -> io::Result<()> {
+    if let Some(id) = attrs.chain_id().filter(|&id| id != 0) {
+        write!(out, " id {id}")?;
+    }
+    if let Some(score) = attrs.alignment_score().filter(|&score| score > 0.0) {
+        write!(out, " score {}", score.round_ties_even())?;
+    }
+    if let Some(bases) = attrs.aligned_bases().filter(|&bases| bases > 0) {
+        write!(out, " ali {bases}")?;
+    }
+    write_counts(
+        out,
+        attrs,
+        &[
+            KnownAttr::QueryOver,
+            KnownAttr::QueryFar,
+            KnownAttr::QueryDup,
+        ],
+    )?;
+    if let Some(net_type) = attrs.net_type() {
+        out.write_all(b" type ")?;
+        out.write_all(net_type.as_bytes())?;
+    }
+    write_counts(out, attrs, &KnownAttr::ALL[KnownAttr::Type as usize + 1..])
+}
+
+/// Write those of `all` that are present and not negative.
+fn write_counts<W: Write>(
+    out: &mut W,
+    attrs: &AttributeView<'_>,
+    all: &[KnownAttr],
+) -> io::Result<()> {
+    for &attr in all {
+        if let Some(count) = attrs.int(attr).filter(|&count| count >= 0) {
+            write!(out, " {} {count}", attr.as_str())?;
+        }
+    }
+    Ok(())
+}
+
 /// Write one record line for any [`NodeLike`] at the given depth.
 fn write_record<N: NodeLike, W: Write>(
     out: &mut W,
     node: &N,
     depth: u16,
-    _options: &WriterOptions,
+    options: &WriterOptions,
 ) -> io::Result<()> {
+    let attrs = node.attributes();
+    let kind = match options.field_order {
+        FieldOrder::Canonical => node.kind(),
+        FieldOrder::Ucsc if attrs.chain_id().is_some_and(|id| id != 0) => NodeKind::Fill,
+        FieldOrder::Ucsc => NodeKind::Gap,
+    };
     write_indent(out, depth as usize + 1)?;
-    out.write_all(node.kind().as_bytes())?;
+    out.write_all(kind.as_bytes())?;
     write!(
         out,
         " {} {} ",
@@ -204,7 +255,10 @@ fn write_record<N: NodeLike, W: Write>(
         node.query_size()
     )?;
 
-    let attrs = node.attributes();
+    if options.field_order == FieldOrder::Ucsc {
+        write_ucsc_attributes(out, &attrs)?;
+        return out.write_all(b"\n");
+    }
     for attr in KnownAttr::ALL {
         if attrs.has(attr) {
             write_attribute(out, attr, &attrs)?;

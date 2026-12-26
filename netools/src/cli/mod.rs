@@ -14,6 +14,7 @@ pub mod merge;
 pub mod sort;
 pub mod split;
 pub mod stats;
+pub mod syntenic;
 pub mod validate;
 pub mod view;
 
@@ -56,6 +57,8 @@ pub struct Cli {
 enum Command {
     /// Construct reference/query NETs from score-sorted chains.
     Net(chain_net::Args),
+    /// Add type, qOver, qFar and qDup to every fill (UCSC netSyntenic).
+    Syntenic(syntenic::Args),
     /// Report structural issues.
     Validate(validate::Args),
     /// Inspect selected records.
@@ -103,6 +106,7 @@ impl Cli {
 
         match self.command {
             Command::Net(args) => chain_net::run(args, &ctx),
+            Command::Syntenic(args) => syntenic::run(args, &ctx),
             Command::Validate(args) => validate::run(args, &ctx),
             Command::View(args) => view::run(args, &ctx),
             Command::Stats(args) => stats::run(args, &ctx),

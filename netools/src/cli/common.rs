@@ -8,7 +8,7 @@ use std::io::{self, BufWriter, Read, Write};
 
 use clap::ValueEnum;
 
-use crate::{Net, ParseMode, Reader, ValidationMode};
+use crate::{FieldOrder, Net, NetRef, ParseMode, Reader, ValidationMode, Writer, WriterOptions};
 
 /// Error type used across CLI commands.
 pub type CliResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -180,6 +180,28 @@ impl Write for Output {
             Output::GzStdout(w) => w.flush(),
         }
     }
+}
+
+/// Write comment lines and sections to a path as the UCSC programs do.
+pub fn write_ucsc<'a>(
+    path: &str,
+    ctx: &Ctx,
+    comments: impl Iterator<Item = &'a [u8]>,
+    nets: &[NetRef<'_>],
+) -> CliResult<()> {
+    let mut out = Output::create(path, ctx.gzip)?;
+    for line in comments {
+        out.write_all(line)?;
+        out.write_all(b"\n")?;
+    }
+    let options = WriterOptions {
+        field_order: FieldOrder::Ucsc,
+        ..WriterOptions::default()
+    };
+    Writer::with_options(&mut out, options)
+        .write_all_parallel(nets, 2 * rayon::current_num_threads())?;
+    out.finish()?;
+    Ok(())
 }
 
 /// Write `text` to stdout, treating a closed pipe (e.g. `… | head`) as success

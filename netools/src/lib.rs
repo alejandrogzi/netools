@@ -56,7 +56,7 @@ pub mod cli;
 
 pub use crate::algorithms::{
     AlignmentSpan, AlignmentSpanIndex, ChainOccurrence, FillContext, NestedFillGapContext,
-    NetPredicate, Stats, TreeFilterPolicy,
+    NetPredicate, Stats, TreeFilterPolicy, annotate_synteny,
 };
 pub use crate::io::{
     ByteSlice, NetEvent, NetIter, NetRef, NodeRef, OwnedAttributes, OwnedNodeRecord, PreorderIter,

@@ -42,7 +42,7 @@ line for each chain of the output, in its order:
 | `is_rbest` | 1 if all its blocks are in fills of the same chain in the reciprocal best NET, else 0; `.` without `--rbest-net` |
 | `fill_score` | score of the whole fill |
 
-`chaintools convert --to table --layer net` (chaintools 0.0.16) takes both files.
+`chaintools convert --to table --layer net` (chaintools 0.0.15) takes both files.
 
 ## Examples
 

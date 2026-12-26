@@ -29,6 +29,8 @@ index = []
 write = []
 chainnet = ["dep:chaintools", "dep:twobit"]
 align = ["chainnet", "chaintools/sequence"]
+# `--table` of `subset` and `rbest`: Parquet files.
+table = ["align", "parallel", "chaintools/table"]
 cli = [
     "dep:clap",
     "dep:log",

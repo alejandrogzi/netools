@@ -25,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `axtSort`, `axtToMaf`) or PAF, with gaps placed as `paffy left_align --canonical`
   places them if asked. `--to bed` writes what `netToBed` writes, from the NET alone;
   in the library `NetRef::write_bed`.
+- **`--table` for `netools subset` and `netools rbest`** (feature `table`) — the net
+  layer of a `chaintools` table, straight from memory. The file is the one that
+  `chaintools convert --to table --layer net` makes of the chains and the `--net-info`.
 - Feature `align` with the library functions behind these commands.
 - `FieldOrder::Ucsc` for the writer, and `Reader::comments`.
 

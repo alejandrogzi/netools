@@ -3,6 +3,8 @@
 
 //! `netools rbest`.
 
+#[cfg(feature = "table")]
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -10,9 +12,15 @@ use clap::{ArgGroup, Args as ClapArgs};
 
 use super::common::{CliResult, Ctx, Files, Output, map_input, write_ucsc};
 use super::subset::used_chains;
+#[cfg(feature = "table")]
+use super::subset::{table_path, write_table};
 use crate::OwnedNet;
+#[cfg(feature = "table")]
+use crate::align::{ChainSet, ReciprocalBest, TablePiece};
 use crate::align::{PlacedChain, SectionPieces, SubsetOptions, read_chains, reciprocal_best};
 use crate::chainnet::{ChainNetError, SequenceSizes};
+#[cfg(feature = "table")]
+use crate::parallel::map;
 use crate::parallel::write_in_order;
 
 /// Reciprocal best chains and NETs (UCSC doRecipBest.pl).
@@ -70,6 +78,18 @@ pub struct Args {
     /// Output chains on the query (`<query>.<ref>.rbest.chain`).
     #[arg(long, value_name = "PATH", group = "outputs")]
     query_chain: Option<String>,
+
+    /// Write the chains on the reference, cut to their NET, as the net layer of a
+    /// chaintools table: a file that ends in .parquet, or with `--species` the folder
+    /// of a store.
+    #[cfg(feature = "table")]
+    #[arg(long, value_name = "PATH", group = "outputs")]
+    table: Option<PathBuf>,
+
+    /// Name of the query genome in the store of `--table`.
+    #[cfg(feature = "table")]
+    #[arg(long, value_name = "NAME", requires = "table")]
+    species: Option<String>,
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
@@ -83,6 +103,10 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     files.output("--reference-chain", &args.reference_chain)?;
     files.output("--query-net", &args.query_net)?;
     files.output("--query-chain", &args.query_chain)?;
+    #[cfg(feature = "table")]
+    let table = table_path(&args.table, &args.species)?;
+    #[cfg(feature = "table")]
+    files.output("--table", &table)?;
     let sizes = |table: &Option<PathBuf>, genome: &Option<PathBuf>| match (table, genome) {
         (Some(path), _) => SequenceSizes::from_chrom_sizes(path),
         (None, Some(path)) => SequenceSizes::from_twobit(path),
@@ -128,7 +152,33 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
             write_chains(path, ctx, chains)?;
         }
     }
+    #[cfg(feature = "table")]
+    if let Some(path) = &table {
+        write_best(path, best)?;
+    }
     Ok(ExitCode::SUCCESS)
+}
+
+/// Writes what `netools subset --split-on-insert` makes of the NET and the chains on
+/// the reference. All of it is reciprocal best.
+#[cfg(feature = "table")]
+fn write_best(path: &Path, best: ReciprocalBest) -> CliResult<()> {
+    let options = SubsetOptions {
+        split_on_insert: true,
+        ..SubsetOptions::default()
+    };
+    let sections = map(best.reference_nets, |net| {
+        SectionPieces::new(&net.as_ref(), &options)
+    });
+    let pieces = sections.iter().flat_map(|section| {
+        section.pieces.iter().map(|piece| TablePiece {
+            reference_name: &section.reference_name,
+            piece,
+            is_rbest: Some(true),
+        })
+    });
+    let pieces: Vec<_> = pieces.collect();
+    write_table(path, &ChainSet::new(best.reference_chains)?, &pieces, &[])
 }
 
 fn write_chains(path: &str, ctx: &Ctx, chains: &[PlacedChain]) -> CliResult<()> {

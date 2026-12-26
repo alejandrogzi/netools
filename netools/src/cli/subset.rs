@@ -6,17 +6,25 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::io::Write;
+#[cfg(feature = "table")]
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use clap::Args as ClapArgs;
+use clap::{ArgGroup, Args as ClapArgs};
+
+#[cfg(feature = "table")]
+use chaintools::table::{Layer, layer_file};
 
 use super::common::{CliResult, Ctx, Files, Output, map_input};
 use crate::align::{ChainSet, Piece, SectionPieces, SubsetOptions, Territory};
+#[cfg(feature = "table")]
+use crate::align::{TablePiece, write_net_layer};
 use crate::chainnet::ChainNetError;
 use crate::parallel::{map, write_in_order};
 
 /// Cut chains to the fills of a NET (UCSC netChainSubset).
 #[derive(Debug, ClapArgs)]
+#[command(group = ArgGroup::new("info").multiple(true))]
 pub struct Args {
     /// NET made from the chains (`-` for stdin).
     net: String,
@@ -24,9 +32,10 @@ pub struct Args {
     /// The chains, plain or gzip.
     chain: String,
 
-    /// Output chains (`-` for stdout).
-    #[arg(short, long, default_value = "-")]
-    output: String,
+    /// Output chains (`-` for stdout). Without this they go to stdout, unless there is
+    /// a `--table`.
+    #[arg(short, long)]
+    output: Option<String>,
 
     /// Write the whole chain for every fill instead of the part it uses.
     #[arg(long, conflicts_with = "split_on_insert")]
@@ -51,14 +60,31 @@ pub struct Args {
 
     /// Write where each output chain comes from: a table with its number, id,
     /// net_level, syn_class, is_rbest and fill_score.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", group = "info")]
     net_info: Option<String>,
+
+    /// Write the output chains and what `--net-info` says of them as the net layer of
+    /// a chaintools table: a file that ends in .parquet, or with `--species` the folder
+    /// of a store.
+    #[cfg(feature = "table")]
+    #[arg(
+        long,
+        value_name = "PATH",
+        group = "info",
+        requires = "split_on_insert"
+    )]
+    table: Option<PathBuf>,
+
+    /// Name of the query genome in the store of `--table`.
+    #[cfg(feature = "table")]
+    #[arg(long, value_name = "NAME", requires = "table")]
+    species: Option<String>,
 
     /// Reciprocal best NET for the column is_rbest of `--net-info`: 1 if all
     /// blocks of the output chain lie in fills of the same chain there, else 0.
     /// The range of a fill includes its gaps, so this is an approximation:
     /// `--rbest-chains` is exact. Without either the column is `.`.
-    #[arg(long, value_name = "NET", requires = "net_info")]
+    #[arg(long, value_name = "NET", requires = "info")]
     rbest_net: Option<String>,
 
     /// Reciprocal best chains for the column is_rbest of `--net-info`: 1 if they
@@ -66,7 +92,7 @@ pub struct Args {
     #[arg(
         long,
         value_name = "CHAIN",
-        requires = "net_info",
+        requires = "info",
         conflicts_with = "rbest_net"
     )]
     rbest_chains: Option<String>,
@@ -87,7 +113,15 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     let mut files = Files::default();
     files.input([&args.net, &args.chain])?;
     files.input(args.rbest_net.iter().chain(&args.rbest_chains))?;
-    files.output("--output", [&args.output])?;
+    #[cfg(feature = "table")]
+    let table = table_path(&args.table, &args.species)?;
+    #[cfg(not(feature = "table"))]
+    let table = None::<std::path::PathBuf>;
+    files.output("--table", &table)?;
+    let output = args
+        .output
+        .or_else(|| table.is_none().then(|| "-".to_owned()));
+    files.output("--output", &output)?;
     files.output("--gap-out", &args.gap_out)?;
     files.output("--net-info", &args.net_info)?;
     let options = SubsetOptions {
@@ -169,18 +203,38 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     };
     drop(best);
 
-    let mut out = Output::create(&args.output, ctx.gzip)?;
-    for line in chains.comments() {
-        out.write_all(line)?;
-        out.write_all(b"\n")?;
-    }
-    write_in_order(&pieces, 16, &mut out, |_, pieces, text| {
-        for (name, piece) in pieces {
-            chains.cut(piece, name)?.write_to(text);
+    if let Some(path) = &output {
+        let mut out = Output::create(path, ctx.gzip)?;
+        for line in chains.comments() {
+            out.write_all(line)?;
+            out.write_all(b"\n")?;
         }
-        Ok::<_, ChainNetError>(())
-    })?;
-    out.finish()?;
+        write_in_order(&pieces, 16, &mut out, |_, pieces, text| {
+            for (name, piece) in pieces {
+                chains.cut(piece, name)?.write_to(text);
+            }
+            Ok::<_, ChainNetError>(())
+        })?;
+        out.finish()?;
+    }
+
+    #[cfg(feature = "table")]
+    if let Some(path) = &table {
+        let pieces: Vec<_> = pieces
+            .iter()
+            .zip(&is_rbest)
+            .map(|((reference_name, piece), &is_rbest)| TablePiece {
+                reference_name,
+                piece,
+                is_rbest,
+            })
+            .collect();
+        let comments: Vec<Vec<u8>> = sections
+            .iter()
+            .flat_map(|section| section.comments.iter().cloned())
+            .collect();
+        write_table(path, &chains, &pieces, &comments)?;
+    }
 
     if let Some(path) = &args.gap_out {
         let mut out = Output::create(path, ctx.gzip)?;
@@ -211,6 +265,42 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
         out.finish()?;
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// The file for `--table`, as `chaintools convert --to table` has it.
+#[cfg(feature = "table")]
+pub(super) fn table_path(
+    table: &Option<PathBuf>,
+    species: &Option<String>,
+) -> CliResult<Option<PathBuf>> {
+    let Some(path) = table else { return Ok(None) };
+    let is_table = path.extension().is_some_and(|name| name == "parquet");
+    match species {
+        Some(_) if is_table => Err(format!(
+            "with --species, --table is the folder of a store, not a file like {}",
+            path.display()
+        )
+        .into()),
+        Some(species) => Ok(Some(layer_file(path, species, Layer::Net)?)),
+        None if is_table => Ok(Some(path.clone())),
+        None => Err("--table has to end in .parquet, or needs --species".into()),
+    }
+}
+
+/// Writes a net layer, and makes the folders for it.
+#[cfg(feature = "table")]
+pub(super) fn write_table(
+    path: &Path,
+    chains: &ChainSet,
+    pieces: &[TablePiece<'_>],
+    comments: &[Vec<u8>],
+) -> CliResult<()> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    let (chains, rows) = write_net_layer(path, chains, pieces, comments)?;
+    log::info!("{}: {chains} chains, {rows} rows", path.display());
+    Ok(())
 }
 
 /// Reads those chains of a file that the pieces are taken from.

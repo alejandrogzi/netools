@@ -319,6 +319,7 @@ fn an_output_is_never_an_input() {
         ("noted.net", "in.net"),
         ("in.chain", "in.chain"),
         ("over.chain", "over.chain"),
+        ("over.chain", "over.parquet"),
         ("rbest.ref.net", "best.net"),
         ("r.2bit", "r.2bit"),
         ("q.2bit", "q.2bit"),
@@ -381,6 +382,12 @@ fn an_output_is_never_an_input() {
         format!("net --chain in.chain {sizes} --reference-net a --query-net a"),
         format!("net --chain in.chain {sizes} --reference-net a --query-net b --raw-net-out b"),
     ];
+    if cfg!(feature = "table") {
+        refused.push(format!("rbest over.parquet {sizes} --table over.parquet"));
+        refused.push(format!(
+            "rbest over.chain {sizes} --table a.parquet --query-net a.parquet"
+        ));
+    }
     if cfg!(unix) {
         refused.push("subset in.net in.chain -o link.chain".to_owned());
         refused.push("subset in.net link.chain -o in.chain".to_owned());

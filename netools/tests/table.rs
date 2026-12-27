@@ -132,7 +132,9 @@ fn a_table_has_all_of_many_chains() {
     for i in 0..n {
         let (id, start) = (n - i, 10 + 70 * i);
         let (end, size) = (start + 50, 90_000);
-        net += &format!(" fill {start} 50 q + {start} 50 id {id} score {i} ali 45 type top\n");
+        // Not every NET has the types of `netSyntenic`.
+        let kind = [" type top", "", " type syn"][i % 3];
+        net += &format!(" fill {start} 50 q + {start} 50 id {id} score {i} ali 45{kind}\n");
         let sides = format!("r {size} + {start} {end} q {size} + {start} {end}");
         chains += &format!("chain {i} {sides} {id}\n20 5 5\n25\n\n");
     }
@@ -194,7 +196,7 @@ fn what_table_refuses() {
     let split = "--split-on-insert";
     let cases: [(&[&str], &str); 6] = [
         // Parts of chains that share bases of the reference.
-        (&["--table", &parquet], split),
+        (&["--table", &parquet], "not provided:\n  --split-on-insert"),
         (&[split, "--table", &other], ".parquet"),
         (&[split, "--table", &parquet, "--species", "a"], "folder"),
         (

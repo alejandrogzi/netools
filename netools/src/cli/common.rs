@@ -292,8 +292,8 @@ impl Output {
         match self {
             Output::Stdout(mut w) => w.flush(),
             Output::File(mut w) => w.flush(),
-            Output::GzFile(w) => w.finish().map(|_| ()),
-            Output::GzStdout(w) => w.finish().map(|_| ()),
+            Output::GzFile(w) => w.finish()?.flush(),
+            Output::GzStdout(w) => w.finish()?.flush(),
         }
     }
 }

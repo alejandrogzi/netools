@@ -450,13 +450,16 @@ impl<'a> ChromNetBuild<'a> {
 
         if primary_min >= primary_max || other_min >= other_max {
             let reverse = self.chains[fill.chain_index].query_strand == Strand::Reverse;
-            if primary_min <= primary_max || !reverse || self.side != ProjectionSide::Reference {
+            if primary_min > primary_max && reverse && self.side == ProjectionSide::Reference {
+                // Here an overflow lets `chainNet` go on, with a fill that starts at
+                // 2147483647 and counts 2 bases for each block of the chain. It matters
+                // only if that is enough for the fill to be written.
+                aligned = 2 * view.len() as u64;
+            } else if primary_min != primary_max || other_min >= other_max {
                 return Err(view.no_bases());
             }
-            // Here an overflow lets `chainNet` go on, with a fill that starts at
-            // 2147483647 and counts 2 bases for each block of the chain. It matters
-            // only if that is enough for the fill to be written.
-            aligned = 2 * view.len() as u64;
+            // Else all blocks are at one place of this genome but not of the other:
+            // `chainNet` goes on with a fill of 0 bases.
         }
         let aligned_bases = u32::try_from(aligned).map_err(|_| ChainNetError::MalformedBlocks {
             chain_id: self.chains[fill.chain_index].id,
@@ -508,11 +511,12 @@ impl<'a> ChromNetBuild<'a> {
                     // non-nested transformation is considered.
                     if source.raw_score < options.min_score
                         || source.aligned_bases < options.min_fill
-                        || self.chains[source.chain_index].total_aligned_bases == 0
+                        || (self.chains[source.chain_index].total_aligned_bases == 0
+                            && source.aligned_bases == 0)
                     {
                         continue;
                     }
-                    if source.primary_start > source.primary_end {
+                    if source.primary_start >= source.primary_end {
                         let chain = &self.chains[source.chain_index];
                         return Err(ProjectionView::new(chain, self.side).no_bases());
                     }

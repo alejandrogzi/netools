@@ -247,6 +247,20 @@ fn net_is_chain_net_with_blocks_of_0_bases() {
             "chain 9000 r 300 + 100 120 q 400 + 0 20 1\n20\n\nchain 4000 r 300 + 10 50 q 400 - 337 400 2\n0 30 30\n0 8 31\n2\n\nchain 100 r 300 + 50 250 q 400 + 150 350 3\n200\n\n",
             None,
         ),
+        // The same for a chain without a base: `chainNet` writes a fill at 2147483647.
+        (
+            1,
+            "chain 9000 r 300 + 107 147 q 400 - 23 63 1\n40\n\nchain 5000 r 300 + 92 97 q 400 - 22 32 2\n0 5 10\n0\n\n",
+            None,
+        ),
+        // Blocks of 0 at one place of the reference, but not of the query: it goes on.
+        (
+            8,
+            "chain 9000 r 300 + 5 25 q 400 - 7 27 1\n20\n\nchain 5000 r 300 + 174 184 q 400 - 166 171 2\n0 5 0\n0 0 5\n0 5 0\n0\n\n",
+            Some(
+                "net r 300\n fill 5 20 q - 373 20 id 1 score 9000 ali 20\nnet q 400\n fill 373 20 r - 5 20 id 1 score 9000 ali 20\n",
+            ),
+        ),
         // Blocks of 0 at one place of the query: it stops.
         (
             1,
@@ -1074,6 +1088,7 @@ fn runs_say_of_each_base_what_the_whole_says() {
             let bases: Vec<_> = states(part).into_iter().filter(is_base).collect();
             assert_eq!(bases.len() as u64, run.bases);
             assert!(bases.iter().all(|pair| wanted.contains(pair) == run.held));
+            assert!(!run.held || run.bases > 0);
         }
         for two in parts.windows(2) {
             assert!(two[0].query.range.end <= two[1].query.range.start);

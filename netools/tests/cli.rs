@@ -402,6 +402,16 @@ fn an_output_is_never_an_input() {
         assert!(files_of(&dir) == before, "{args} changed a file");
     }
 
+    // A disk that is full is an error, also if only the end of the file is written then.
+    if cfg!(target_os = "linux") {
+        for args in [
+            "sort in.net -o /dev/full",
+            "sort in.net --gzip -o /dev/full",
+        ] {
+            assert!(!run(args).0, "{args}");
+        }
+    }
+
     // An input that is not there is named.
     for args in [
         "syntenic nofile",

@@ -18,8 +18,8 @@ netools rbest <CHAIN> [--net <NET>]
 
 Chains may have blocks of 0 bases, like `0 5 5`:
 the NETs follow `chainNet` there too. Where `chainNet` ends with a failed assertion,
-because a fill would have nothing but one block of 0 bases, this is an error with the
-id of the chain.
+because a fill would have nothing but one block of 0 bases, or writes a fill at
+2147483647, this is an error with the id of the chain.
 
 ## What it does
 

@@ -268,7 +268,8 @@ netools convert hg38.mm39.net --to bed --max-gap 100 -o hg38.mm39.bed
 and `netToBed`. The `over.chain` files that UCSC publishes are not the output of `subset`
 but of `chainStitchId` after it, which joins the parts of a chain again; `rbest`
 takes both. Chains with blocks of 0 bases give the NETs that `chainNet` makes of them;
-where it ends with a failed assertion, `net` and `rbest` end with an error.
+where it ends with a failed assertion, or writes a fill at 2147483647, `net` and
+`rbest` end with an error.
 
 Tree-aware filter policies are explicit: `prune` (drop failing subtrees,
 UCSC-compatible default), `retain-ancestors` (keep matching paths), and

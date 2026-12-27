@@ -40,7 +40,7 @@ byte. All of this works with chaintools 0.0.14.
   the same, and finds the sections without a look at every line; the writer formats
   numbers itself. All commands gain, the output is the same.
 - Input from memory, standard input or gzip is no longer copied once more after it has
-  been read, which halves the peak for it.
+  been read.
 - The smallest Rust version is written as 1.88, which 0.0.4 needed already.
 
 ### Fixed
@@ -50,6 +50,8 @@ byte. All of this works with chaintools 0.0.14.
   `a.net` empty. Links and other spellings of a path count too, and so do two
   outputs with one name.
 - An input that cannot be opened is named in the error.
+- With `--gzip` an output whose last bytes could not be written, on a full disk, was
+  no error.
 - `netools net` takes chains with blocks of 0 bases, like `0 5 5`, and gives them the
   place that `chainNet` gives them. They were an error.
 

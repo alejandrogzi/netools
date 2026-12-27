@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.0.5] — unreleased
+## [0.0.6] — unreleased
+
+### Added
+
+- **`--table` for `netools subset` and `netools rbest`** (feature `table`) — the net
+  layer of a `chaintools` table, straight from memory. The file is the one that
+  `chaintools convert --to table --layer net` makes of the chains and the `--net-info`.
+
+### Changed
+
+- Depends on `chaintools` 0.0.15, whose `Genome` and alignments `align` uses. Crates
+  that pass a `Reader` to the feature `chainnet` need that version as well. With the
+  feature `gzip` it brings libdeflate, so a build needs a C compiler.
+
+---
+
+## [0.0.5] — 2026-12-27
 
 ### Added
 
@@ -25,14 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `axtSort`, `axtToMaf`) or PAF, with gaps placed as `paffy left_align --canonical`
   places them if asked. `--to bed` writes what `netToBed` writes, from the NET alone;
   in the library `NetRef::write_bed`.
-- **`--table` for `netools subset` and `netools rbest`** (feature `table`) — the net
-  layer of a `chaintools` table, straight from memory. The file is the one that
-  `chaintools convert --to table --layer net` makes of the chains and the `--net-info`.
 - Feature `align` with the library functions behind these commands.
 - `FieldOrder::Ucsc` for the writer, and `Reader::comments`.
 
-The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF and the
-tables byte for byte.
+The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF byte for
+byte. All of this works with chaintools 0.0.14.
 
 ### Changed
 
@@ -42,8 +55,6 @@ tables byte for byte.
 - The parser reads the counts at the end of a record only once if the next record has
   the same, and finds the sections without a look at every line; the writer formats
   numbers itself. All commands gain, the output is the same.
-- Depends on `chaintools` 0.0.15, whose `Genome` and alignments `align` uses. With
-  the feature `gzip` it brings libdeflate, so a build needs a C compiler.
 - Input from memory, standard input or gzip is no longer copied once more after it has
   been read.
 - The smallest Rust version is written as 1.88, which 0.0.4 needed already.

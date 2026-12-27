@@ -117,6 +117,8 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "chaintools"
 version = "0.0.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4935563e0f7f8bd661343e225d12d3f84c58931f08ce0835781ff4061cb6b5a"
 dependencies = [
  "bytes",
  "crc32fast",
@@ -404,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "netools"
-version = "0.0.5"
+version = "0.0.6"
 dependencies = [
  "chaintools",
  "clap",

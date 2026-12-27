@@ -12,7 +12,8 @@ use std::io::{self, BufWriter, Write};
 use std::path::Path;
 
 use crate::io::reader::{NetRef, NodeRef};
-use crate::model::attributes::{AttributeView, KnownAttr};
+use crate::model::attributes::{AttributeView, KnownAttr, NodeAttributes};
+use crate::model::node::NetNode;
 use crate::model::{Coord, NodeKind, Strand};
 use crate::parser::error::{NetError, Result};
 
@@ -37,9 +38,13 @@ pub enum IndentationStyle {
 /// Ordering of optional fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum FieldOrder {
-    /// Documented fields in canonical UCSC order, then preserved unknowns.
+    /// Every documented field that is present, then preserved unknowns.
     #[default]
     Canonical,
+    /// What the UCSC net programs write, byte for byte: `qOver` before `qFar`,
+    /// no undocumented fields, no `score` or `ali` that is not positive, no
+    /// negative count, and `fill` or `gap` by whether there is a chain id.
+    Ucsc,
 }
 
 /// Options controlling serialisation.
@@ -159,6 +164,21 @@ fn write_indent<W: Write>(out: &mut W, mut n: usize) -> io::Result<()> {
     Ok(())
 }
 
+/// Write `before` and a number.
+fn write_number<W: Write>(out: &mut W, before: &[u8], mut number: u64) -> io::Result<()> {
+    out.write_all(before)?;
+    let mut digits = [0; 20];
+    let mut start = digits.len();
+    loop {
+        start -= 1;
+        digits[start] = b'0' + (number % 10) as u8;
+        number /= 10;
+        if number == 0 {
+            return out.write_all(&digits[start..]);
+        }
+    }
+}
+
 /// Write one optional attribute in canonical `key value` form.
 fn write_attribute<W: Write>(
     out: &mut W,
@@ -180,31 +200,76 @@ fn write_attribute<W: Write>(
     }
 }
 
+/// Write the optional attributes as [`FieldOrder::Ucsc`] says.
+fn write_ucsc_attributes<W: Write>(out: &mut W, attrs: &AttributeView<'_>) -> io::Result<()> {
+    if let Some(id) = attrs.chain_id().filter(|&id| id != 0) {
+        write_number(out, b" id ", id)?;
+    }
+    if let Some(score) = attrs.alignment_score().filter(|&score| score > 0.0) {
+        write!(out, " score {}", score.round_ties_even())?;
+    }
+    if let Some(bases) = attrs.aligned_bases().filter(|&bases| bases > 0) {
+        write_number(out, b" ali ", bases.into())?;
+    }
+    write_counts(
+        out,
+        attrs,
+        &[
+            KnownAttr::QueryOver,
+            KnownAttr::QueryFar,
+            KnownAttr::QueryDup,
+        ],
+    )?;
+    if let Some(net_type) = attrs.net_type() {
+        out.write_all(b" type ")?;
+        out.write_all(net_type.as_bytes())?;
+    }
+    write_counts(out, attrs, &KnownAttr::ALL[KnownAttr::Type as usize + 1..])
+}
+
+/// Write those of `all` that are present and not negative.
+fn write_counts<W: Write>(
+    out: &mut W,
+    attrs: &AttributeView<'_>,
+    all: &[KnownAttr],
+) -> io::Result<()> {
+    for &attr in all {
+        if let Some(count) = attrs.int(attr).filter(|&count| count >= 0) {
+            out.write_all(b" ")?;
+            out.write_all(attr.as_str().as_bytes())?;
+            write_number(out, b" ", count.unsigned_abs().into())?;
+        }
+    }
+    Ok(())
+}
+
 /// Write one record line for any [`NodeLike`] at the given depth.
 fn write_record<N: NodeLike, W: Write>(
     out: &mut W,
     node: &N,
     depth: u16,
-    _options: &WriterOptions,
+    options: &WriterOptions,
 ) -> io::Result<()> {
-    write_indent(out, depth as usize + 1)?;
-    out.write_all(node.kind().as_bytes())?;
-    write!(
-        out,
-        " {} {} ",
-        node.reference_start(),
-        node.reference_size()
-    )?;
-    out.write_all(node.query_name())?;
-    write!(
-        out,
-        " {} {} {}",
-        node.query_strand().as_char(),
-        node.query_start(),
-        node.query_size()
-    )?;
-
     let attrs = node.attributes();
+    let kind = match options.field_order {
+        FieldOrder::Canonical => node.kind(),
+        FieldOrder::Ucsc if attrs.chain_id().is_some_and(|id| id != 0) => NodeKind::Fill,
+        FieldOrder::Ucsc => NodeKind::Gap,
+    };
+    write_indent(out, depth as usize + 1)?;
+    out.write_all(kind.as_bytes())?;
+    write_number(out, b" ", node.reference_start().into())?;
+    write_number(out, b" ", node.reference_size().into())?;
+    out.write_all(b" ")?;
+    out.write_all(node.query_name())?;
+    let strand = [b' ', node.query_strand().as_char() as u8, b' '];
+    write_number(out, &strand, node.query_start().into())?;
+    write_number(out, b" ", node.query_size().into())?;
+
+    if options.field_order == FieldOrder::Ucsc {
+        write_ucsc_attributes(out, &attrs)?;
+        return out.write_all(b"\n");
+    }
     for attr in KnownAttr::ALL {
         if attrs.has(attr) {
             write_attribute(out, attr, &attrs)?;
@@ -219,16 +284,82 @@ fn write_record<N: NodeLike, W: Write>(
     out.write_all(b"\n")
 }
 
+/// Write the first line of a section.
+pub(crate) fn write_header<W: Write>(out: &mut W, name: &[u8], size: Coord) -> io::Result<()> {
+    out.write_all(b"net ")?;
+    out.write_all(name)?;
+    write_number(out, b" ", size.into())?;
+    out.write_all(b"\n")
+}
+
+/// Write a record that stands alone, as [`FieldOrder::Ucsc`] says. Its attributes
+/// refer to `bytes`.
+pub(crate) fn write_ucsc_record<W: Write>(
+    out: &mut W,
+    bytes: &[u8],
+    node: &NetNode,
+    query_name: &[u8],
+    attributes: &NodeAttributes,
+    depth: u16,
+) -> io::Result<()> {
+    let options = WriterOptions {
+        field_order: FieldOrder::Ucsc,
+        ..WriterOptions::default()
+    };
+    let attributes = AttributeView::new(Some(attributes), &[], bytes);
+    let record = Record {
+        node,
+        query_name,
+        attributes,
+    };
+    write_record(out, &record, depth, &options)
+}
+
+/// A record without its place in a net.
+#[derive(Clone, Copy)]
+struct Record<'a> {
+    node: &'a NetNode,
+    query_name: &'a [u8],
+    attributes: AttributeView<'a>,
+}
+
+impl NodeLike for Record<'_> {
+    fn kind(&self) -> NodeKind {
+        self.node.kind
+    }
+    fn reference_start(&self) -> Coord {
+        self.node.reference_start
+    }
+    fn reference_size(&self) -> Coord {
+        self.node.reference_size
+    }
+    fn query_name(&self) -> &[u8] {
+        self.query_name
+    }
+    fn query_strand(&self) -> Strand {
+        self.node.query_strand
+    }
+    fn query_start(&self) -> Coord {
+        self.node.query_start
+    }
+    fn query_size(&self) -> Coord {
+        self.node.query_size
+    }
+    fn attributes(&self) -> AttributeView<'_> {
+        self.attributes
+    }
+    fn children(&self) -> impl Iterator<Item = Self> {
+        std::iter::empty()
+    }
+}
+
 /// Write a whole section (fast path over the preorder arena).
 pub(crate) fn write_net_ref<W: Write>(
     out: &mut W,
     net: NetRef<'_>,
     options: &WriterOptions,
 ) -> io::Result<()> {
-    out.write_all(b"net ")?;
-    out.write_all(net.reference_name_bytes())?;
-    write!(out, " {}", net.reference_size())?;
-    out.write_all(b"\n")?;
+    write_header(out, net.reference_name_bytes(), net.reference_size())?;
     for node in net.preorder() {
         write_record(out, &node, node.depth(), options)?;
     }
@@ -241,10 +372,7 @@ fn write_net_generic<N: NetLike, W: Write>(
     net: &N,
     options: &WriterOptions,
 ) -> io::Result<()> {
-    out.write_all(b"net ")?;
-    out.write_all(net.reference_name())?;
-    write!(out, " {}", net.reference_size())?;
-    out.write_all(b"\n")?;
+    write_header(out, net.reference_name(), net.reference_size())?;
 
     let mut stack: Vec<(N::Node, u16)> = Vec::new();
     let roots: Vec<N::Node> = net.roots().collect();

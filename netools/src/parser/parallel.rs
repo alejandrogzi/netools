@@ -15,7 +15,7 @@ use crate::model::ids::{NO_ATTRIBUTES, NO_NODE};
 use crate::parser::ParserConfig;
 use crate::parser::error::{NetError, Result};
 use crate::parser::section_scan::scan_sections;
-use crate::parser::sequential::{Parsed, parse_document, parse_slice};
+use crate::parser::sequential::{Parsed, check_counts, parse_document, parse_slice};
 
 /// Parse a whole document, parallelising across sections.
 ///
@@ -32,19 +32,12 @@ pub(crate) fn parse_document_parallel(bytes: &[u8], config: ParserConfig) -> Res
     // the preamble reproduces the sequential error for that case.
     let first_start = spans[0].start;
     if first_start > 0 {
-        parse_slice(&bytes[..first_start], 0, 1, config)?;
+        parse_slice(bytes, 0..first_start, config)?;
     }
 
     let results: Vec<Result<Parsed>> = spans
         .par_iter()
-        .map(|span| {
-            parse_slice(
-                &bytes[span.start..span.end],
-                span.start as u32,
-                span.start_line,
-                config,
-            )
-        })
+        .map(|span| parse_slice(bytes, span.start..span.end, config))
         .collect();
 
     // Deterministic error selection: smallest byte offset, then earliest section.
@@ -68,15 +61,16 @@ pub(crate) fn parse_document_parallel(bytes: &[u8], config: ParserConfig) -> Res
         .into_iter()
         .map(|r| r.expect("errors handled"))
         .collect();
-    Ok(assemble(parts))
+    assemble(parts)
 }
 
 /// Concatenate section-local arenas into one global arena, rebasing all indices.
-fn assemble(parts: Vec<Parsed>) -> Parsed {
+fn assemble(parts: Vec<Parsed>) -> Result<Parsed> {
     let total_nodes: usize = parts.iter().map(|p| p.nodes.len()).sum();
     let total_attrs: usize = parts.iter().map(|p| p.attrs.len()).sum();
     let total_extras: usize = parts.iter().map(|p| p.extras.len()).sum();
     let total_sections: usize = parts.iter().map(|p| p.sections.len()).sum();
+    check_counts([total_nodes, total_extras, total_sections])?;
 
     let mut nodes = Vec::with_capacity(total_nodes);
     let mut attrs = Vec::with_capacity(total_attrs);
@@ -138,10 +132,10 @@ fn assemble(parts: Vec<Parsed>) -> Parsed {
         extra_off += extra_count;
     }
 
-    Parsed {
+    Ok(Parsed {
         sections,
         nodes,
         attrs,
         extras,
-    }
+    })
 }

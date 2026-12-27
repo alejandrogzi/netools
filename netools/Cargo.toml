@@ -1,8 +1,8 @@
 [package]
 name = "netools"
-version = "0.0.4"
+version = "0.0.5"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.88"
 license = "GPL-3.0"
 description = "work with .net files in Rust"
 repository = "https://github.com/alejandrogzi/netools"
@@ -28,11 +28,13 @@ parallel = ["dep:rayon", "chaintools?/parallel"]
 index = []
 write = []
 chainnet = ["dep:chaintools", "dep:twobit"]
+align = ["chainnet", "chaintools/sequence"]
 cli = [
     "dep:clap",
     "dep:log",
     "dep:simple_logger",
     "dep:num_cpus",
+    "align",
     "chainnet",
     "parallel",
     "write",

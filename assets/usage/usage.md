@@ -17,8 +17,9 @@ A guide to the `netools` Rust library API. For the command-line tools see
 10. [Parallelism](#parallelism)
 11. [Indexes](#indexes)
 12. [Chain-analysis API](#chain-analysis-api)
-13. [Errors](#errors)
-14. [Feature flags](#feature-flags)
+13. [Chains and genomes](#chains-and-genomes)
+14. [Errors](#errors)
+15. [Feature flags](#feature-flags)
 
 ---
 
@@ -439,6 +440,23 @@ Also on `NodeRef`: `enclosing_gap()`, `enclosing_fill()`,
 
 ---
 
+## Chains and genomes
+
+`Reader::<Net>::annotate_synteny()`, or `annotate_synteny(&mut [OwnedNet])`, adds
+`type`, `qOver`, `qFar` and `qDup` as `netSyntenic` does. It needs no feature.
+
+The module `align` (feature `align`) joins a NET with the chains it was made from:
+
+* `pieces(&net, &options)` gives the parts of chains that a NET uses, with
+  `net_level`, `syn_class` and `fill_score`; `ChainSet::cut` cuts them out
+  (`netChainSubset`).
+* `reciprocal_best(chains, &reference_sizes, &query_sizes)` returns the chains and
+  NETs of `doRecipBest.pl` in memory.
+* `Converter` writes axt, MAF or PAF from a NET, its chains and two `Genome`s
+  (`netToAxt`, `axtSort`, `axtToMaf`).
+
+---
+
 ## Errors
 
 Parsing never panics. Failures are a structured `NetError`:
@@ -472,7 +490,9 @@ error with the smallest byte offset is reported.
 | `index` | | `NetIndex`, `ChainIdIndex`, `ReferenceIntervalIndex` |
 | `write` | | `Writer`, `Display`, `to_net_string` |
 | `serde` | | `serde` derives on small model types |
-| `cli` | | the `netools` binary (implies `parallel write index gzip`) |
+| `chainnet` | | making NETs from chains (`chaintools`, `twobit`) |
+| `align` | | cutting, reciprocal best and conversion (implies `chainnet`) |
+| `cli` | | the `netools` binary (implies `align parallel write index gzip`) |
 
-Coordinates are 32-bit (`u32`); a single input is limited to 4 GiB. Chain ids
-are 64-bit.
+Coordinates are 32-bit (`u32`) and chain ids 64-bit. An input can have up to 1 TiB
+of text and 4 billion records; a name in it must be shorter than 16 MiB.

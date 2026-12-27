@@ -3,12 +3,18 @@
 
 //! Shared CLI helpers: argument enums, input reading, and output sinks.
 
-use std::fs::File;
+use std::collections::HashMap;
+use std::fs::{self, File};
 use std::io::{self, BufWriter, Read, Write};
+use std::path::{Path, PathBuf};
 
 use clap::ValueEnum;
 
-use crate::{Net, ParseMode, Reader, ValidationMode};
+use crate::io::reader::open_path;
+use crate::io::storage::SharedBytes;
+use crate::{
+    FieldOrder, Net, NetErrorKind, NetRef, ParseMode, Reader, ValidationMode, Writer, WriterOptions,
+};
 
 /// Error type used across CLI commands.
 pub type CliResult<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -98,6 +104,95 @@ pub struct Ctx {
     pub threads: Option<usize>,
 }
 
+/// The files that a command reads and writes.
+///
+/// An output that is also an input would be empty before that is read, so it is
+/// refused here, before anything is created. Files are compared, not names: other
+/// spellings of a path and links count too. Pipes and devices are no files.
+#[derive(Debug, Default)]
+pub struct Files(HashMap<FileId, String>);
+
+/// What two paths of one file have in common.
+#[derive(Debug, PartialEq, Eq, Hash)]
+enum FileId {
+    Stdout,
+    /// Device and number of a file that is there.
+    #[cfg(unix)]
+    Inode(u64, u64),
+    Path(PathBuf),
+}
+
+impl Files {
+    /// Notes inputs, which have to be there. `-` is standard input.
+    pub fn input<P: AsRef<Path>>(&mut self, paths: impl IntoIterator<Item = P>) -> CliResult<()> {
+        for path in paths {
+            let path = path.as_ref();
+            if path == Path::new("-") {
+                continue;
+            }
+            let metadata =
+                fs::metadata(path).map_err(|err| format!("{}: {err}", path.display()))?;
+            if metadata.is_file() {
+                let name = format!("input {}", path.display());
+                self.0.insert(FileId::of(path, &metadata), name);
+            }
+        }
+        Ok(())
+    }
+
+    /// Notes what an option writes, and fails if that is noted already.
+    pub fn output<P: AsRef<Path>>(
+        &mut self,
+        option: &str,
+        paths: impl IntoIterator<Item = P>,
+    ) -> CliResult<()> {
+        for path in paths {
+            let path = path.as_ref();
+            let id = match fs::metadata(path) {
+                _ if path == Path::new("-") => FileId::Stdout,
+                Ok(metadata) if metadata.is_file() => FileId::of(path, &metadata),
+                Ok(_) => continue,
+                Err(_) => FileId::Path(new_file(path)),
+            };
+            if let Some(other) = self.0.insert(id, option.to_owned()) {
+                return Err(format!("{option} must not be the same path as {other}").into());
+            }
+        }
+        Ok(())
+    }
+}
+
+impl FileId {
+    #[cfg(unix)]
+    fn of(_: &Path, metadata: &fs::Metadata) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        FileId::Inode(metadata.dev(), metadata.ino())
+    }
+
+    #[cfg(not(unix))]
+    fn of(path: &Path, _: &fs::Metadata) -> Self {
+        FileId::Path(fs::canonicalize(path).unwrap_or_else(|_| path.to_owned()))
+    }
+}
+
+/// Where a file comes to be that is not there yet.
+fn new_file(path: &Path) -> PathBuf {
+    let folder = |path: &Path| match path.parent() {
+        Some(folder) if folder != Path::new("") => folder.to_owned(),
+        _ => PathBuf::from("."),
+    };
+    let mut path = path.to_owned();
+    // A link to nothing: the file is made at its end.
+    for _ in 0..40 {
+        let Ok(to) = fs::read_link(&path) else { break };
+        path = folder(&path).join(to);
+    }
+    match (fs::canonicalize(folder(&path)), path.file_name()) {
+        (Ok(folder), Some(name)) => folder.join(name),
+        _ => std::path::absolute(&path).unwrap_or(path),
+    }
+}
+
 /// Read a reader from a path or stdin (`-`).
 pub fn read_input(path: &str, ctx: &Ctx) -> crate::Result<Reader<Net>> {
     let builder = Reader::options()
@@ -111,6 +206,46 @@ pub fn read_input(path: &str, ctx: &Ctx) -> crate::Result<Reader<Net>> {
         builder.from_owned_bytes(data)
     } else {
         builder.from_path(path)
+    }
+}
+
+/// The text of a path or stdin (`-`), decompressed. A plain file is not read before
+/// its text is used.
+pub(super) fn read_text(path: &str) -> crate::Result<SharedBytes> {
+    let text = if path == "-" {
+        let mut data = Vec::new();
+        io::stdin()
+            .read_to_end(&mut data)
+            .map_err(crate::NetError::from)?;
+        SharedBytes::from_vec(data).decompressed()?
+    } else {
+        open_path(path.as_ref())?
+    };
+    // As the readers do, for a file that was compressed twice.
+    text.decompressed()
+}
+
+/// Read a path or stdin (`-`) section by section, keeping what `each` makes of
+/// them and their text. A NET with comments alone gives them without a section, and
+/// an empty input gives nothing.
+pub fn map_input<R: Send>(
+    path: &str,
+    ctx: &Ctx,
+    each: impl Fn(Option<NetRef<'_>>, &[u8]) -> R + Sync + Send,
+) -> CliResult<Vec<R>> {
+    let builder = Reader::options()
+        .parse_mode(ctx.parse_mode)
+        .parallel(ctx.parallel);
+    let sections = if path == "-" {
+        let mut data = Vec::new();
+        io::stdin().read_to_end(&mut data)?;
+        builder.map_owned_bytes(data, each)
+    } else {
+        builder.map_path(path, each)
+    };
+    match sections {
+        Err(err) if err.kind() == NetErrorKind::EmptyInput => Ok(Vec::new()),
+        sections => sections.map_err(|err| format!("{path}: {err}").into()),
     }
 }
 
@@ -157,8 +292,8 @@ impl Output {
         match self {
             Output::Stdout(mut w) => w.flush(),
             Output::File(mut w) => w.flush(),
-            Output::GzFile(w) => w.finish().map(|_| ()),
-            Output::GzStdout(w) => w.finish().map(|_| ()),
+            Output::GzFile(w) => w.finish()?.flush(),
+            Output::GzStdout(w) => w.finish()?.flush(),
         }
     }
 }
@@ -180,6 +315,28 @@ impl Write for Output {
             Output::GzStdout(w) => w.flush(),
         }
     }
+}
+
+/// Write comment lines and sections to a path as the UCSC programs do.
+pub fn write_ucsc<'a>(
+    path: &str,
+    ctx: &Ctx,
+    comments: impl Iterator<Item = &'a [u8]>,
+    nets: &[NetRef<'_>],
+) -> CliResult<()> {
+    let mut out = Output::create(path, ctx.gzip)?;
+    for line in comments {
+        out.write_all(line)?;
+        out.write_all(b"\n")?;
+    }
+    let options = WriterOptions {
+        field_order: FieldOrder::Ucsc,
+        ..WriterOptions::default()
+    };
+    Writer::with_options(&mut out, options)
+        .write_all_parallel(nets, 2 * rayon::current_num_threads())?;
+    out.finish()?;
+    Ok(())
 }
 
 /// Write `text` to stdout, treating a closed pipe (e.g. `… | head`) as success

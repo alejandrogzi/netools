@@ -8,7 +8,7 @@ use std::process::ExitCode;
 
 use clap::ValueEnum;
 
-use crate::cli::common::{CliResult, Ctx, Output, read_input};
+use crate::cli::common::{CliResult, Ctx, Files, Output, read_input};
 use crate::{NetPredicate, NetRange, NodeKind, Strand, TreeFilterPolicy, Writer};
 
 /// Tree-reshaping policy.
@@ -80,6 +80,9 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let mut files = Files::default();
+    files.input([&args.input])?;
+    files.output("--output", [&args.output])?;
     let reader = read_input(&args.input, ctx)?;
     let predicate = build_predicate(&args)?;
     let policy: TreeFilterPolicy = args.tree_policy.into();

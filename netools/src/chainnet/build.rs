@@ -138,6 +138,15 @@ impl<'a> ProjectionView<'a> {
         }
     }
 
+    /// `chainNet` ends with a failed assertion where a fill would have no base and
+    /// no size.
+    fn no_bases(&self) -> ChainNetError {
+        ChainNetError::MalformedBlocks {
+            chain_id: self.chain.id,
+            reason: "a fill would have nothing but a block of 0 bases",
+        }
+    }
+
     fn first_potentially_overlapping(&self, start: u32) -> usize {
         let mut low = 0usize;
         let mut high = self.len();
@@ -238,7 +247,7 @@ impl<'a> ChromNetBuild<'a> {
         let view = ProjectionView::new(&self.chains[chain_index], self.side);
         let (chain_start, chain_end) = view.primary_span();
         let overlapping = self.overlapping_spaces(chain_start, chain_end);
-        let mut block_cursor = view.first_potentially_overlapping(chain_start);
+        let mut block_cursor = 0;
 
         for space_start in overlapping {
             let Some(space) = self.spaces.get(&space_start).copied() else {
@@ -247,15 +256,17 @@ impl<'a> ChromNetBuild<'a> {
             while block_cursor < view.len() && view.block(block_cursor).primary_end <= space.start {
                 block_cursor += 1;
             }
-            let Some((fill_start, fill_end)) = inner_bounds(
-                &view,
-                block_cursor,
-                space.start,
-                space.end,
-                options.min_fill,
-            ) else {
+            let Some((fill_start, fill_end)) =
+                inner_bounds(&view, block_cursor, space.start, space.end)
+            else {
                 continue;
             };
+            if fill_end - fill_start < options.min_fill {
+                continue;
+            }
+            if fill_start == fill_end {
+                return Err(view.no_bases());
+            }
 
             self.spaces.remove(&space.start);
             let fill_id = FillId(self.fills.len());
@@ -424,9 +435,6 @@ impl<'a> ChromNetBuild<'a> {
             }
             let start = block.primary_start.max(clip_start);
             let end = block.primary_end.min(clip_end);
-            if start >= end {
-                continue;
-            }
             let left_clip = start - block.primary_start;
             let right_clip = block.primary_end - end;
             let (other_start, other_end) = match self.chains[fill.chain_index].query_strand {
@@ -440,11 +448,18 @@ impl<'a> ChromNetBuild<'a> {
             aligned += u64::from(end - start);
         }
 
-        if primary_min >= primary_max || other_min >= other_max || aligned == 0 {
-            return Err(ChainNetError::MalformedBlocks {
-                chain_id: self.chains[fill.chain_index].id,
-                reason: "fill does not intersect an alignment block",
-            });
+        if primary_min >= primary_max || other_min >= other_max {
+            let reverse = self.chains[fill.chain_index].query_strand == Strand::Reverse;
+            if primary_min > primary_max && reverse && self.side == ProjectionSide::Reference {
+                // Here an overflow lets `chainNet` go on, with a fill that starts at
+                // 2147483647 and counts 2 bases for each block of the chain. It matters
+                // only if that is enough for the fill to be written.
+                aligned = 2 * view.len() as u64;
+            } else if primary_min != primary_max || other_min >= other_max {
+                return Err(view.no_bases());
+            }
+            // Else all blocks are at one place of this genome but not of the other:
+            // `chainNet` goes on with a fill of 0 bases.
         }
         let aligned_bases = u32::try_from(aligned).map_err(|_| ChainNetError::MalformedBlocks {
             chain_id: self.chains[fill.chain_index].id,
@@ -455,7 +470,8 @@ impl<'a> ChromNetBuild<'a> {
         let raw_score = if primary_min <= chain_start && primary_max >= chain_end {
             chain.score as f64
         } else {
-            chain.score as f64 * aligned as f64 / chain.total_aligned_bases as f64
+            // A chain without a base has no share to give, and none is written.
+            chain.score as f64 * aligned as f64 / chain.total_aligned_bases.max(1) as f64
         };
         let displayed_score = try_kent_display_score(raw_score)?;
 
@@ -495,8 +511,14 @@ impl<'a> ChromNetBuild<'a> {
                     // non-nested transformation is considered.
                     if source.raw_score < options.min_score
                         || source.aligned_bases < options.min_fill
+                        || (self.chains[source.chain_index].total_aligned_bases == 0
+                            && source.aligned_bases == 0)
                     {
                         continue;
+                    }
+                    if source.primary_start >= source.primary_end {
+                        let chain = &self.chains[source.chain_index];
+                        return Err(ProjectionView::new(chain, self.side).no_bases());
                     }
                     if threshold.is_some_and(|minimum| source.displayed_score < minimum) {
                         let descendants = self.direct_descendant_fills(fill);
@@ -694,28 +716,27 @@ fn fill_id_chain(build: &ChromNetBuild<'_>, fill: FillId) -> usize {
     build.fills[fill.0].chain_index
 }
 
+/// What the blocks from `first` on cover of a space. They end behind its start.
+///
+/// As in `chainNet`, a block of 0 bases counts too if it lies inside the space, but
+/// not at its borders.
 fn inner_bounds(
     view: &ProjectionView<'_>,
     first: usize,
     space_start: u32,
     space_end: u32,
-    min_fill: u32,
 ) -> Option<(u32, u32)> {
-    let mut start = u32::MAX;
-    let mut end = 0u32;
+    let mut bounds = None;
     for index in first..view.len() {
         let block = view.block(index);
         if block.primary_start >= space_end {
             break;
         }
-        let clipped_start = block.primary_start.max(space_start);
-        let clipped_end = block.primary_end.min(space_end);
-        if clipped_start < clipped_end {
-            start = start.min(clipped_start);
-            end = end.max(clipped_end);
-        }
+        let end = block.primary_end.min(space_end);
+        let start = bounds.map_or(block.primary_start.max(space_start), |(start, _)| start);
+        bounds = Some((start, end));
     }
-    (start < end && end - start >= min_fill).then_some((start, end))
+    bounds
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -769,12 +790,21 @@ fn intern(bytes: &mut Vec<u8>, cache: &mut HashMap<Vec<u8>, Span>, value: &[u8])
     if let Some(span) = cache.get(value) {
         return Ok(*span);
     }
-    let start = u32::try_from(bytes.len()).map_err(|_| ChainNetError::ExcessiveNodes)?;
+    let start = bytes.len();
     bytes.extend_from_slice(value);
-    let end = u32::try_from(bytes.len()).map_err(|_| ChainNetError::ExcessiveNodes)?;
-    let span = Span::new(start, end);
+    if value.len() > Span::MAX_LEN || bytes.len() as u64 > Span::MAX_BUFFER {
+        return Err(ChainNetError::ExcessiveNodes);
+    }
+    let span = Span::new(start, bytes.len());
     cache.insert(value.to_vec(), span);
     Ok(span)
+}
+
+/// Where the chains come from.
+pub(crate) enum Input<'a> {
+    Parsed(&'a Reader<Chain>),
+    #[cfg(feature = "align")]
+    Placed(&'a [&'a crate::align::PlacedChain]),
 }
 
 pub(crate) struct BuildProducts {
@@ -788,10 +818,14 @@ pub(crate) fn generate(
     options: &ChainNetOptions,
     reference_sizes: &SequenceSizes,
     query_sizes: &SequenceSizes,
-    reader: &Reader<Chain>,
+    input: Input<'_>,
 ) -> Result<BuildProducts> {
     validate_options(options)?;
-    let chains = prepare_chains(options, reference_sizes, query_sizes, reader)?;
+    let chains = match input {
+        Input::Parsed(reader) => prepare_chains(options, reference_sizes, query_sizes, reader)?,
+        #[cfg(feature = "align")]
+        Input::Placed(chains) => prepare_placed(options, reference_sizes, query_sizes, chains)?,
+    };
     let build_reference = matches!(options.side, NetSide::ReferenceOnly | NetSide::Both);
     let build_query = matches!(options.side, NetSide::QueryOnly | NetSide::Both);
 
@@ -833,23 +867,10 @@ fn prepare_chains(
     reader: &Reader<Chain>,
 ) -> Result<Vec<PreparedChain>> {
     let mut prepared = Vec::with_capacity(reader.len());
-    let mut previous_score = None;
-    let mut ids = HashSet::with_capacity(reader.len());
+    let mut sequence = InputOrder::default();
 
     for chain in reader.chains() {
-        if options.validate_score_order
-            && previous_score.is_some_and(|previous| chain.score > previous)
-        {
-            return Err(ChainNetError::UnsortedScores {
-                chain_id: chain.id,
-                score: chain.score,
-                previous_score: previous_score.unwrap_or(chain.score),
-            });
-        }
-        previous_score = Some(chain.score);
-        if !ids.insert(chain.id) {
-            return Err(ChainNetError::DuplicateChainId(chain.id));
-        }
+        sequence.check(options, chain.id, chain.score)?;
         if chain.reference_strand != chaintools::Strand::Plus {
             return Err(ChainNetError::InvalidReferenceStrand(chain.id));
         }
@@ -880,12 +901,6 @@ fn prepare_chains(
         let mut blocks = Vec::with_capacity(dense.len());
         let mut total_aligned_bases = 0u64;
         for (index, block) in dense.iter().copied().enumerate() {
-            if block.size == 0 {
-                return Err(ChainNetError::MalformedBlocks {
-                    chain_id: chain.id,
-                    reason: "alignment block has zero size",
-                });
-            }
             let reference_end =
                 reference_cursor
                     .checked_add(block.size)
@@ -968,7 +983,109 @@ fn prepare_chains(
     Ok(prepared)
 }
 
-fn validate_size(
+/// What has to hold from chain to chain: falling scores and new ids.
+#[derive(Default)]
+struct InputOrder {
+    previous_score: Option<i64>,
+    ids: HashSet<u64>,
+}
+
+impl InputOrder {
+    fn check(&mut self, options: &ChainNetOptions, chain_id: u64, score: i64) -> Result<()> {
+        if let Some(previous_score) = self.previous_score
+            && options.validate_score_order
+            && score > previous_score
+        {
+            return Err(ChainNetError::UnsortedScores {
+                chain_id,
+                score,
+                previous_score,
+            });
+        }
+        self.previous_score = Some(score);
+        if !self.ids.insert(chain_id) {
+            return Err(ChainNetError::DuplicateChainId(chain_id));
+        }
+        Ok(())
+    }
+}
+
+/// The same for chains whose blocks have positions already.
+#[cfg(feature = "align")]
+fn prepare_placed(
+    options: &ChainNetOptions,
+    reference_sizes: &SequenceSizes,
+    query_sizes: &SequenceSizes,
+    chains: &[&crate::align::PlacedChain],
+) -> Result<Vec<PreparedChain>> {
+    let mut order = InputOrder::default();
+    for chain in chains {
+        order.check(options, chain.id, chain.score)?;
+        for (sizes, which, side) in [
+            (reference_sizes, "reference", &chain.reference),
+            (query_sizes, "query", &chain.query),
+        ] {
+            validate_size(sizes, which, chain.id, &side.name, side.size)?;
+        }
+        let malformed = |reason| ChainNetError::MalformedBlocks {
+            chain_id: chain.id,
+            reason,
+        };
+        if chain.reference.strand == Strand::Reverse {
+            return Err(ChainNetError::InvalidReferenceStrand(chain.id));
+        }
+        let end = |start: u32, size: u32| start.checked_add(size);
+        let ordered = chain.blocks.windows(2).all(|pair| {
+            let size = pair[0].size;
+            end(pair[0].reference, size).is_some_and(|end| end <= pair[1].reference)
+                && end(pair[0].query, size).is_some_and(|end| end <= pair[1].query)
+        });
+        let ends = chain.blocks.first().zip(chain.blocks.last());
+        let bounded = ends.is_some_and(|(first, last)| {
+            let size = last.size;
+            [
+                (&chain.reference, first.reference, last.reference),
+                (&chain.query, first.query, last.query),
+            ]
+            .into_iter()
+            .all(|(side, first, last)| {
+                side.range.start == first
+                    && end(last, size) == Some(side.range.end)
+                    && side.range.end <= side.size
+            })
+        });
+        if !ordered || !bounded {
+            return Err(malformed("blocks do not fill the chain in order"));
+        }
+    }
+    Ok(crate::parallel::map(chains.to_vec(), |chain| {
+        PreparedChain {
+            score: chain.score,
+            reference_name: chain.reference.name.to_vec(),
+            reference_start: chain.reference.range.start,
+            reference_end: chain.reference.range.end,
+            query_name: chain.query.name.to_vec(),
+            query_size: chain.query.size,
+            query_strand: chain.query.strand,
+            query_start: chain.query.range.start,
+            query_end: chain.query.range.end,
+            id: chain.id,
+            blocks: chain
+                .blocks
+                .iter()
+                .map(|block| AbsoluteBlock {
+                    reference_start: block.reference,
+                    reference_end: block.reference + block.size,
+                    query_start: block.query,
+                    query_end: block.query + block.size,
+                })
+                .collect(),
+            total_aligned_bases: chain.blocks.iter().map(|b| u64::from(b.size)).sum(),
+        }
+    }))
+}
+
+pub(crate) fn validate_size(
     sizes: &SequenceSizes,
     side: &'static str,
     chain_id: u64,
@@ -1096,7 +1213,7 @@ struct SectionProducts {
     raw_net: Option<OwnedNet>,
 }
 
-fn is_haplotype(name: &[u8]) -> bool {
+pub(crate) fn is_haplotype(name: &[u8]) -> bool {
     name.windows(4)
         .any(|window| window == b"_hap" || window == b"_alt")
 }

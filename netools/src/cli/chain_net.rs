@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use chaintools::{Chain, Reader};
 use clap::{Args as ClapArgs, ValueEnum};
 
-use super::common::{CliResult, Ctx, Output};
+use super::common::{CliResult, Ctx, Files, Output};
 use crate::chainnet::{ChainNetBuilder, ChainNetOptions, NetSide, NonNestedFilter, SizeSource};
 
 /// Standalone chain-to-NET construction arguments.
@@ -131,6 +131,15 @@ pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
     options.capture_raw = args.raw_net_out.is_some() || args.raw_query_net_out.is_some();
 
     require_outputs(&args, options.side)?;
+    let mut files = Files::default();
+    files.input([chain_path])?;
+    let sizes = [&args.reference_sizes, &args.query_sizes];
+    let genomes = [&args.reference_2bit, &args.query_2bit];
+    files.input([sizes, genomes].into_iter().flatten().flatten())?;
+    files.output("--reference-net", &args.reference_net)?;
+    files.output("--query-net", &args.query_net)?;
+    files.output("--raw-net-out", &args.raw_net_out)?;
+    files.output("--raw-query-net-out", &args.raw_query_net_out)?;
     let reference_source = args
         .reference_sizes
         .clone()

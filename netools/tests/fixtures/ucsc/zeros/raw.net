@@ -1,0 +1,89 @@
+net 0.chrM 400
+ fill 210 33 0.NW_0123.1 + 0 2 id 100044 score 100000 ali 2
+  gap 212 1 0.NW_0123.1 + 2 0
+  gap 213 30 0.NW_0123.1 + 2 0
+  gap 243 5 0.NW_0123.1 + 2 0
+net 0.chr1 700
+ fill 0 2 0.NW_0123.1 + 0 2 id 100018 score 1999 ali 2
+ fill 623 3 0.NW_0123.1 - 0 2 id 100060 score 2613249 ali 1
+  gap 618 5 0.NW_0123.1 - 2 0
+  gap 623 1 0.NW_0123.1 - 2 0
+  gap 624 1 0.NW_0123.1 - 1 1
+net 0.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 150
+ fill 0 150 0.tiny + 435 48 id 100001 score 6742 ali 45
+  gap 2 3 0.tiny + 437 0
+  gap 8 1 0.tiny + 440 0
+  gap 9 101 0.tiny + 440 0
+   fill 101 9 0.qA - 267 259 id 100075 score 1190 ali 9
+net 0.chr1_KI270706v1_random 800
+ fill 0 7 0.NW_0123.1 - 0 2 id 100002 score 2 ali 2
+  gap 2 5 0.NW_0123.1 - 0 0
+  gap 7 30 0.NW_0123.1 - 0 0
+ fill 578 1 0.NW_0123.1 - 0 1 id 100037 score 3000 ali 1
+net 1.chrM 150
+ fill 0 5 1.NW_0123.1 + 0 5 id 200082 score 3000 ali 5
+net 1.chr10 3
+ fill 1 2 1.NW_0123.1 - 2 2 id 200019 score 7775 ali 2
+net 1.ctg|7 400
+ fill 0 345 1.Z - 0 69 id 200097 score 7320 ali 69
+  gap 7 250 1.Z - 62 0
+   fill 233 1 1.b + 2 1 id 200035 score 5000 ali 1
+  gap 281 26 1.Z - 38 0
+net 1.a 800
+ fill 769 31 1.Z - 53 31 id 200086 score 3336 ali 31
+net 1.chr1 150
+ fill 0 23 1.qA - 0 23 id 200020 score 2133247 ali 23
+net 1.chrUn.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk 3
+ fill 0 3 1.Z - 53 3 id 200045 score 2147483648 ali 3
+net 2.chr10 400
+ fill 0 1 2.Scaf|x:9 - 0 1 id 300042 score 4161 ali 1
+ fill 209 36 2.Scaf|x:9 + 0 3 id 300062 score 937 ali 1
+  gap 204 5 2.Scaf|x:9 + 0 0
+  gap 209 30 2.Scaf|x:9 + 0 1
+  gap 239 5 2.Scaf|x:9 + 1 1
+ fill 276 124 2.q.B-2 + 244 124 id 300088 score 2159 ali 124
+net 2.chr1 266
+ fill 0 28 2.q.B-2 - 774 26 id 300083 score 792191 ali 26
+  gap 1 2 2.q.B-2 - 799 0
+ fill 150 2 2.qA + 3 2 id 300033 score 8538 ali 2
+net 3.ctg|7 266
+ fill 0 17 3.q.B-2 - 783 17 id 400032 score 0 ali 17
+ fill 17 1 3.qA + 359 1 id 400063 score 7966 ali 1
+ fill 18 107 3.q.B-2 - 651 131 id 400032 score 3 ali 107
+net 3.chr1 800
+ fill 56 86 3.q.B-2 - 18 306 id 400023 score 2147483648 ali 83
+  gap 107 2 3.q.B-2 - 50 100
+   fill 107 1 3.q.B-2 + 32 1 id 400006 score 735662 ali 1
+   fill 108 1 3.q.B-2 - 98 1 id 400070 score 2296648 ali 1
+  gap 134 1 3.q.B-2 - 25 0
+net 3.HLA:A*01 5
+ fill 0 5 3.qA + 325 4 id 400086 score 2700 ali 4
+  gap 3 1 3.qA + 328 0
+   fill 3 1 3.q.B-2 + 3 1 id 400084 score 533 ali 1
+net 3.X 3
+ fill 2 1 3.qA - 27 1 id 400082 score 8136 ali 1
+net 4.X 3
+ fill 2 1 4.q.B-2 - 164 1 id 500042 score 3000000000 ali 1
+net 4.ctg|7 5
+ fill 0 5 4.q.B-2 - 43 5 id 500050 score 855984 ali 5
+net 4.chr10 150
+ fill 53 64 4.q.B-2 - 116 63 id 500032 score 7931 ali 32
+  gap 60 1 4.q.B-2 - 172 0
+  gap 86 1 4.q.B-2 - 146 1
+  gap 87 30 4.q.B-2 - 116 30
+  gap 117 5 4.q.B-2 - 116 0
+net 4.a 800
+ fill 0 787 4.q.B-2 - 13 787 id 500055 score 3514 ali 560
+  gap 50 100 4.q.B-2 - 750 0
+  gap 250 2 4.q.B-2 - 548 0
+  gap 285 101 4.q.B-2 - 415 0
+  gap 512 24 4.q.B-2 - 265 0
+  gap 787 5 4.q.B-2 - 8 5
+net borders 300
+ fill 10 140 bordersq + 10 40 id 46 score 9000 ali 40
+  gap 30 100 bordersq + 30 0
+   fill 50 20 bordersq + 150 20 id 48 score 10 ali 20
+   fill 70 10 bordersq + 115 10 id 47 score 1143 ali 10
+   fill 80 50 bordersq + 180 50 id 48 score 25 ali 50
+ fill 150 10 bordersq + 195 10 id 47 score 1143 ali 10
+ fill 160 90 bordersq + 260 90 id 48 score 45 ali 90

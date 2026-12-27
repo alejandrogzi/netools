@@ -33,6 +33,11 @@ impl OwnedNet {
         OwnedNet { store }
     }
 
+    #[inline]
+    pub(crate) fn store_mut(&mut self) -> &mut NetStore {
+        &mut self.store
+    }
+
     /// Parse a byte buffer that contains a single section.
     ///
     /// If the buffer contains more than one section, only the first is kept.
@@ -99,7 +104,7 @@ impl OwnedNet {
         let (storage, sections, nodes, attrs, extras) = {
             let old = self.store.storage.as_bytes();
             let mut buf: Vec<u8> = Vec::new();
-            let mut cache: HashMap<(u32, u32), Span> = HashMap::new();
+            let mut cache: HashMap<Span, Span> = HashMap::new();
 
             let mut sections = self.store.sections.clone();
             for section in &mut sections {
@@ -366,19 +371,14 @@ pub(crate) fn build_sorted(store: &NetStore, net_id: NetId) -> NetStore {
 }
 
 /// Copy a span into `buf`, reusing an earlier identical copy when possible.
-fn intern(
-    buf: &mut Vec<u8>,
-    cache: &mut HashMap<(u32, u32), Span>,
-    old: &[u8],
-    span: Span,
-) -> Span {
+fn intern(buf: &mut Vec<u8>, cache: &mut HashMap<Span, Span>, old: &[u8], span: Span) -> Span {
     if span.is_empty() {
         return Span::EMPTY;
     }
-    *cache.entry((span.start, span.end)).or_insert_with(|| {
-        let start = buf.len() as u32;
-        buf.extend_from_slice(&old[span.start as usize..span.end as usize]);
-        Span::new(start, buf.len() as u32)
+    *cache.entry(span).or_insert_with(|| {
+        let start = buf.len();
+        buf.extend_from_slice(span.resolve(old));
+        Span::new(start, buf.len())
     })
 }
 

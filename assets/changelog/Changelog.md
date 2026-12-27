@@ -7,6 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.0.5] — unreleased
+
+### Added
+
+- **`netools syntenic`** — `type`, `qOver`, `qFar` and `qDup`, as UCSC's
+  `netSyntenic` writes them, and `annotate_synteny` in the library. `Synteny` goes from
+  text to text without building the records, for the command and for others.
+- **`netools subset`** — chains cut to the fills of a NET, as `netChainSubset`
+  does. `--net-info` writes level, type, reciprocal best and score of the fill of
+  each output chain. With `--rbest-chains` and `--split-on-rbest` the chains flagged
+  as reciprocal best align exactly the bases that the reciprocal best chains do, and
+  a gap of the reference in which they are cut stays with the chain before it.
+- **`netools rbest`** — the reciprocal best chains and NETs of `doRecipBest.pl`, in
+  one step.
+- **`netools convert`** — the alignments of a NET as axt, MAF (`netToAxt`,
+  `axtSort`, `axtToMaf`) or PAF, with gaps placed as `paffy left_align --canonical`
+  places them if asked. `--to bed` writes what `netToBed` writes, from the NET alone;
+  in the library `NetRef::write_bed`.
+- Feature `align` with the library functions behind these commands.
+- `FieldOrder::Ucsc` for the writer, and `Reader::comments`.
+
+The files of the UCSC programs in `tests/fixtures/ucsc` check all but PAF byte for
+byte. All of this works with chaintools 0.0.14.
+
+### Changed
+
+- **A NET can be larger than 4 GiB**, up to 1 TiB. A record takes the same memory as
+  before: the places of names have 40 bits in 8 bytes, next to 24 for the length. A name
+  of 16 MiB or more is an error.
+- The parser reads the counts at the end of a record only once if the next record has
+  the same, and finds the sections without a look at every line; the writer formats
+  numbers itself. All commands gain, the output is the same.
+- Input from memory, standard input or gzip is no longer copied once more after it has
+  been read.
+- The smallest Rust version is written as 1.88, which 0.0.4 needed already.
+
+### Fixed
+
+- **An output that is also an input is an error now, for every command that writes a
+  file.** Before, `netools sort a.net -o a.net` ended without a message and left
+  `a.net` empty. Links and other spellings of a path count too, and so do two
+  outputs with one name.
+- An input that cannot be opened is named in the error.
+- With `--gzip` an output whose last bytes could not be written, on a full disk, was
+  no error.
+- `netools net` takes chains with blocks of 0 bases, like `0 5 5`, and gives them the
+  place that `chainNet` gives them. They were an error.
+
+---
+
 ## [0.0.4] — 2026-11-20
 
 ### Changed

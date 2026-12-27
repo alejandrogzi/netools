@@ -9,7 +9,7 @@ use std::process::ExitCode;
 
 use clap::ValueEnum;
 
-use crate::cli::common::{CliResult, Ctx, Output, natural_cmp, read_input};
+use crate::cli::common::{CliResult, Ctx, Files, Output, natural_cmp, read_input};
 use crate::{NetRef, Reader, Writer};
 
 /// How to handle sections with duplicate reference names.
@@ -59,7 +59,11 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let mut files = Files::default();
+    files.input(&args.file)?;
     let inputs = resolve_inputs(&args)?;
+    files.input(&inputs)?;
+    files.output("--output", [&args.output])?;
 
     // Keep every reader alive so borrowed sections remain valid.
     let readers: Vec<Reader> = inputs

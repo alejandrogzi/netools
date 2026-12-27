@@ -13,13 +13,18 @@ use std::fmt;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use crate::io::compression::{decompress_gzip, is_gzip};
 use crate::model::Span;
+use crate::parser::error::{NetError, NetErrorKind, Result};
 
 /// Reference-counted backing buffer shared by every slice from one reader.
 #[derive(Clone)]
 pub(crate) enum SharedBytes {
-    /// An owned, heap-allocated buffer.
-    Owned(Arc<[u8]>),
+    /// A buffer that the caller shares.
+    Shared(Arc<[u8]>),
+    /// An owned buffer, kept as it is: a copy into an `Arc<[u8]>` would need the
+    /// memory twice.
+    Owned(Arc<Vec<u8>>),
     /// A memory-mapped file.
     #[cfg(feature = "mmap")]
     Mapped(Arc<memmap2::Mmap>),
@@ -29,17 +34,36 @@ impl SharedBytes {
     /// Construct owned storage from a byte vector.
     #[inline]
     pub(crate) fn from_vec(data: Vec<u8>) -> SharedBytes {
-        SharedBytes::Owned(Arc::from(data.into_boxed_slice()))
+        SharedBytes::Owned(Arc::new(data))
+    }
+
+    /// The same bytes, or what they are compressed from.
+    pub(crate) fn decompressed(self) -> Result<SharedBytes> {
+        if is_gzip(self.as_bytes()) {
+            decompress_gzip(self.as_bytes()).map(SharedBytes::from_vec)
+        } else {
+            Ok(self)
+        }
     }
 
     /// The backing bytes.
     #[inline]
     pub(crate) fn as_bytes(&self) -> &[u8] {
         match self {
+            SharedBytes::Shared(bytes) => bytes,
             SharedBytes::Owned(bytes) => bytes,
             #[cfg(feature = "mmap")]
             SharedBytes::Mapped(map) => map,
         }
+    }
+
+    /// Checks that spans can refer to all of it.
+    pub(crate) fn check_len(&self) -> Result<()> {
+        if self.len() as u64 <= Span::MAX_BUFFER {
+            return Ok(());
+        }
+        Err(NetError::new(NetErrorKind::NumericOverflow, 0, 0, 0)
+            .with_context(b"input exceeds the limit of 1 TiB"))
     }
 
     /// Length of the backing buffer.
@@ -53,8 +77,7 @@ impl SharedBytes {
     pub(crate) fn slice(&self, span: Span) -> ByteSlice {
         ByteSlice {
             storage: self.clone(),
-            start: span.start,
-            end: span.end,
+            span,
         }
     }
 }
@@ -62,6 +85,9 @@ impl SharedBytes {
 impl fmt::Debug for SharedBytes {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            SharedBytes::Shared(bytes) => {
+                f.debug_struct("Shared").field("len", &bytes.len()).finish()
+            }
             SharedBytes::Owned(bytes) => {
                 f.debug_struct("Owned").field("len", &bytes.len()).finish()
             }
@@ -78,22 +104,14 @@ impl fmt::Debug for SharedBytes {
 #[derive(Clone)]
 pub struct ByteSlice {
     storage: SharedBytes,
-    start: u32,
-    end: u32,
+    span: Span,
 }
 
 impl ByteSlice {
     /// The referenced bytes.
     #[inline]
     pub fn as_bytes(&self) -> &[u8] {
-        let bytes = self.storage.as_bytes();
-        let start = self.start as usize;
-        let end = self.end as usize;
-        if start <= end && end <= bytes.len() {
-            &bytes[start..end]
-        } else {
-            &[]
-        }
+        self.span.resolve(self.storage.as_bytes())
     }
 
     /// The referenced bytes as UTF-8, or `None` if not valid UTF-8.
@@ -117,7 +135,7 @@ impl ByteSlice {
     /// Whether the slice is empty.
     #[inline]
     pub fn is_empty(&self) -> bool {
-        self.end <= self.start
+        self.span.is_empty()
     }
 }
 

@@ -4,7 +4,8 @@
 //! CLI integration tests. Requires the `cli` feature (the binary target).
 #![cfg(feature = "cli")]
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -296,5 +297,157 @@ fn net_ccr_preset_uses_chain_flag_or_stdin() {
         "the old chain-net subcommand must not remain as an alias"
     );
 
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The names of the files of a folder, and what is in them.
+fn files_of(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    let entries = std::fs::read_dir(folder).unwrap();
+    entries
+        .map(|entry| entry.unwrap().path())
+        .map(|path| (path.clone(), std::fs::read(path).unwrap_or_default()))
+        .collect()
+}
+
+/// Every command that writes files, with an output that is one of its inputs or one
+/// of its other outputs. Nothing may be read, written or made then.
+#[test]
+fn an_output_is_never_an_input() {
+    let dir = temp_dir("same-file");
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ucsc");
+    for (from, to) in [
+        ("noted.net", "in.net"),
+        ("in.chain", "in.chain"),
+        ("over.chain", "over.chain"),
+        ("rbest.ref.net", "best.net"),
+        ("r.2bit", "r.2bit"),
+        ("q.2bit", "q.2bit"),
+        ("r.sizes", "r.sizes"),
+        ("q.sizes", "q.sizes"),
+    ] {
+        std::fs::copy(fixtures.join(from), dir.join(to)).unwrap();
+    }
+    std::fs::write(dir.join("list.txt"), "best.net\nin.net\n").unwrap();
+    std::fs::hard_link(dir.join("in.net"), dir.join("hard.net")).unwrap();
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink("in.chain", dir.join("link.chain")).unwrap();
+        std::os::unix::fs::symlink("later", dir.join("to-later")).unwrap();
+    }
+    // The last record is not one.
+    let broken = std::fs::read_to_string(dir.join("in.net")).unwrap() + " fill 1 2 q\n";
+    std::fs::write(dir.join("broken.net"), broken).unwrap();
+    let before = files_of(&dir);
+    let run = |args: &str| {
+        let output = Command::new(bin())
+            .args(["--log-level", "error"])
+            .args(args.split_whitespace())
+            .current_dir(&dir)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        let error = String::from_utf8_lossy(&output.stderr).into_owned();
+        (output.status.success(), error)
+    };
+
+    let convert = "convert in.net in.chain -r r.2bit -q q.2bit";
+    let sizes = "--reference-sizes r.sizes --query-sizes q.sizes";
+    let twobits = "--reference-2bit r.2bit --query-2bit q.2bit";
+    let folder = dir.file_name().unwrap().to_str().unwrap();
+    let mut refused = vec![
+        "syntenic in.net -o in.net".to_owned(),
+        "sort in.net -o ./in.net".to_owned(),
+        "filter in.net -o hard.net".to_owned(),
+        format!("view in.net -o ../{folder}/in.net"),
+        "merge --nets best.net,in.net -o in.net".to_owned(),
+        "merge --file list.txt -o in.net".to_owned(),
+        "merge --file list.txt -o list.txt".to_owned(),
+        "split --net in.net --out-dir . --manifest in.net".to_owned(),
+        "split --net in.net --out-dir new --manifest new/chr1.net".to_owned(),
+        "subset in.net in.chain -o in.chain".to_owned(),
+        "subset in.net in.chain -o out --gap-out in.net".to_owned(),
+        "subset in.net in.chain -o out --net-info best.net --rbest-net best.net".to_owned(),
+        "subset in.net in.chain -o out --net-info ./out".to_owned(),
+        "subset in.net in.chain --net-info -".to_owned(),
+        format!("{convert} --to maf -o r.2bit"),
+        format!("{convert} --to paf -o q.2bit"),
+        format!("{convert} --to axt -o in.chain"),
+        format!("rbest over.chain {sizes} --query-net over.chain"),
+        format!("rbest over.chain {sizes} --query-net a --reference-net q.sizes"),
+        format!("rbest over.chain {twobits} --query-chain a --reference-chain r.2bit"),
+        format!("rbest in.chain --net in.net {sizes} --reference-chain in.net"),
+        format!("rbest over.chain {sizes} --query-chain a --reference-chain a"),
+        format!("net --chain in.chain {sizes} --reference-net a --query-net in.chain"),
+        format!("net --chain in.chain {sizes} --reference-net a --query-net a"),
+        format!("net --chain in.chain {sizes} --reference-net a --query-net b --raw-net-out b"),
+    ];
+    if cfg!(unix) {
+        refused.push("subset in.net in.chain -o link.chain".to_owned());
+        refused.push("subset in.net link.chain -o in.chain".to_owned());
+        refused.push("subset in.net in.chain -o to-later --gap-out later".to_owned());
+    }
+    // A section of the input has the name of the input.
+    std::fs::write(dir.join("chr7.net"), "net chr7 9\n").unwrap();
+    std::fs::write(dir.join("chr8.net.tmp"), "net chr8 9\n").unwrap();
+    refused.push("split --net chr7.net --out-dir .".to_owned());
+    refused.push("split --net chr8.net.tmp --out-dir .".to_owned());
+    let before = files_of(&dir).into_iter().chain(before).collect();
+    for args in &refused {
+        let (ok, error) = run(args);
+        assert!(!ok, "{args}");
+        assert!(
+            error.contains(" must not be the same path as "),
+            "{args}: {error}"
+        );
+        assert!(files_of(&dir) == before, "{args} changed a file");
+    }
+
+    // A disk that is full is an error, also if only the end of the file is written then.
+    if cfg!(target_os = "linux") {
+        for args in [
+            "sort in.net -o /dev/full",
+            "sort in.net --gzip -o /dev/full",
+        ] {
+            assert!(!run(args).0, "{args}");
+        }
+    }
+
+    // An input that is not there is named.
+    for args in [
+        "syntenic nofile",
+        "stats nofile",
+        "split --net nofile --out-dir new",
+        "subset in.net nofile",
+        "convert in.net in.chain --to axt -r nofile -q q.2bit",
+        "net --chain nofile --reference-sizes r.sizes --query-sizes q.sizes --reference-net a --query-net b",
+        "rbest over.chain --reference-sizes nofile --query-2bit q.2bit --query-net a",
+    ] {
+        let (ok, error) = run(args);
+        assert!(
+            !ok && error.starts_with("error: nofile: "),
+            "{args}: {error}"
+        );
+        assert!(files_of(&dir) == before, "{args} changed a file");
+    }
+
+    let (ok, error) = run("syntenic broken.net -o best.net");
+    assert!(!ok && error.contains("line "), "{error}");
+    assert!(files_of(&dir) == before, "it emptied its output first");
+
+    let (ok, error) = run(&format!("rbest over.chain {sizes}"));
+    assert!(!ok && error.contains("--query-chain"), "{error}");
+
+    // An output of before is written again, and a device is no file.
+    std::fs::write(dir.join("out"), "old").unwrap();
+    let mut good = vec!["subset in.net in.chain -o out --gap-out gaps"];
+    if cfg!(unix) {
+        good.push("subset in.net in.chain -o /dev/null --gap-out /dev/null");
+        good.push("subset in.net in.chain -o to-later");
+    }
+    for args in good {
+        let (ok, error) = run(args);
+        assert!(ok, "{args}: {error}");
+    }
+    assert!(std::fs::read(dir.join("out")).unwrap().len() > 1000);
     std::fs::remove_dir_all(dir).unwrap();
 }

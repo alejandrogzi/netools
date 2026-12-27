@@ -1,0 +1,664 @@
+##matrix=axtChain 16 91 -114
+#one more
+chain 9532531 a.b:7-9 950 + 0 11 chr10 783 - 770 783 1487
+2	0	2
+9
+
+chain 9363302 A,b;c 942 + 0 21 chr10 783 - 710 731 674
+21
+
+chain 9186110 A,b;c 942 + 0 1 a.b:7-9 1462 + 0 1 82
+1
+
+chain 9100416 chrUn_KI270302v1 717 + 561 562 a.b:7-9 1462 - 1279 1280 480
+1
+
+chain 8025921 chrUn_KI270302v1 717 + 561 574 a.b:7-9 1462 + 340 353 1042
+13
+
+chain 7796904 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 37 47 chr10 783 - 653 664 861
+8	0	1
+2
+
+chain 7571892 A,b;c 942 + 0 402 chr10 783 + 60 491 330
+9	370	370
+2	0	35
+8	0	2
+2	9	1
+2
+
+chain 7357925 A,b;c 942 + 0 1 é_1 623 + 342 343 779
+1
+
+chain 7164200 A,b;c 942 + 0 296 é_1 623 - 0 425 232
+19	110	110
+2	0	1
+2	0	2
+1	0	108
+17	2	0
+7	0	107
+1	1	36
+1	25	0
+1	0	1
+1	98	0
+1	2	2
+2	2	2
+1
+
+chain 6785622 a.b:7-9 950 + 537 546 é_1 623 - 93 102 671
+9
+
+chain 6603557 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 49 chr10 783 + 551 601 436
+1	0	1
+48
+
+chain 5794405 a.b:7-9 950 + 721 798 a.b:7-9 1462 + 231 307 739
+1	2	0
+2	0	1
+72
+
+# inner
+chain 5672509 A,b;c 942 + 354 495 é_1 623 + 0 141 722
+141
+
+chain 5080669 chrUn_KI270302v1 717 + 460 717 chr10 783 - 473 753 71
+2	0	1
+136	1	0
+105	1	23
+10	0	1
+2
+
+chain 4562875 chrX_alt 1310 + 0 5 ctg_hap3 78 + 0 3 542
+2	2	0
+1
+
+chain 3291804 a.b:7-9 950 + 867 894 ctg_hap3 78 - 51 78 879
+27
+
+chain 3291029 chrX_alt 1310 + 998 1000 chr10 783 + 0 2 1032
+2
+
+chain 3082884 A,b;c 942 + 16 18 ctg_hap3 78 + 0 2 1413
+2
+
+chain 2731364 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 27 49 ctg_hap3 78 + 0 9 1114
+1	13	0
+8
+
+chain 2655590 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 49 é_1 623 + 0 48 12
+3	1	0
+45
+
+chain 1784465 chrUn_KI270302v1 717 + 394 398 a.b:7-9 1462 + 0 99 72
+1	0	0
+2	0	95
+1
+
+chain 1726621 A,b;c 942 + 16 94 ctg_hap3 78 + 0 78 1064
+78
+
+chain 1650420 a.b:7-9 950 + 721 722 a.b:7-9 1462 + 231 232 333
+1
+
+chain 967159 A,b;c 942 + 0 148 chr10 783 - 0 148 307
+140	0	0
+8
+
+chain 962939 a.b:7-9 950 + 904 950 ctg_hap3 78 + 26 72 572
+46
+
+chain 937150 chrUn_KI270302v1 717 + 561 563 a.b:7-9 1462 - 1279 1281 1236
+2
+
+chain 916997 A,b;c 942 + 167 179 ctg_hap3 78 + 28 40 1343
+12
+
+chain 907882 A,b;c 942 + 215 378 é_1 623 - 17 76 361
+37	1	0
+2	103	0
+20
+
+chain 878702 a.b:7-9 950 + 600 673 a.b:7-9 1462 + 1314 1387 701
+73
+
+chain 852055 a.b:7-9 950 + 0 18 ctg_hap3 78 + 0 18 893
+2	1	0
+2	0	1
+13
+
+chain 825529 chrX_alt 1310 + 926 937 a.b:7-9 1462 + 0 13 134
+1	0	2
+1	3	3
+2	0	2
+1	2	0
+1
+
+chain 783153 chrX_alt 1310 + 912 930 chr10 783 + 550 568 1004
+18
+
+chain 782567 a.b:7-9 950 + 876 878 ctg_hap3 78 + 5 7 1265
+2
+
+chain 766296 A,b;c 942 + 569 589 ctg_hap3 78 + 58 78 79
+20
+
+chain 761619 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 12 21 ctg_hap3 78 - 52 63 1414
+8	0	2
+1
+
+chain 750029 A,b;c 942 + 272 273 é_1 623 - 0 1 718
+1
+
+chain 655776 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 1 2 é_1 623 + 612 613 1466
+1
+
+chain 654895 chrX_alt 1310 + 926 1104 a.b:7-9 1462 + 0 183 453
+2	106	2
+1	1	0
+2	0	110
+66
+
+chain 647050 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 41 43 é_1 623 + 110 112 276
+2
+
+chain 599898 A,b;c 942 + 276 378 a.b:7-9 1462 - 1052 1154 681
+102
+
+chain 578809 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 1 é_1 623 - 0 1 201
+1
+
+chain 574298 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 36 49 chr10 783 + 0 13 403
+13
+
+chain 494912 a.b:7-9 950 + 600 601 a.b:7-9 1462 + 1314 1315 611
+1
+
+chain 456059 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 38 41 a.b:7-9 1462 - 0 95 1231
+2	0	92
+1
+
+chain 400728 a.b:7-9 950 + 0 122 é_1 623 - 459 581 128
+122
+
+chain 388924 chrUn_KI270302v1 717 + 137 347 chr10 783 - 0 117 485
+61	93	0
+56
+
+chain 372104 chrX_alt 1310 + 563 575 ctg_hap3 78 - 48 78 8
+1	0	0
+2	0	18
+9
+
+chain 344499 chrUn_KI270302v1 717 + 0 498 chr10 783 + 96 256 1437
+1	2	0
+1	377	0
+114	0	28
+2	0	13
+1
+
+chain 281083 chrUn_KI270302v1 717 + 390 524 chr10 783 + 344 668 458
+8	1	0
+2	0	188
+1	100	1
+21	0	102
+1
+
+chain 264191 A,b;c 942 + 645 942 a.b:7-9 1462 + 837 1384 969
+1	0	96
+7	0	0
+4	1	21
+112	2	0
+5	0	0
+2	0	136
+5	103	103
+2	1	1
+52
+
+chain 212024 chrUn_KI270302v1 717 + 333 343 a.b:7-9 1462 - 1322 1332 115
+10
+
+chain 211649 chrUn_KI270302v1 717 + 677 678 ctg_hap3 78 + 19 20 962
+1
+
+chain 208819 A,b;c 942 + 0 29 chr10 783 - 231 260 661
+29
+
+chain 204836 A,b;c 942 + 415 672 a.b:7-9 1462 - 0 269 868
+144	0	0
+2	0	14
+1	1	0
+106	1	0
+2
+
+# inner
+chain 183130 A,b;c 942 + 354 407 é_1 623 + 0 53 1442
+53
+
+chain 151910 chrX_alt 1310 + 0 50 ctg_hap3 78 + 0 28 1296
+27	22	0
+1
+
+chain 136129 chrUn_KI270302v1 717 + 390 514 chr10 783 + 344 468 1172
+124
+
+chain 126039 chrX_alt 1310 + 912 1310 chr10 783 + 550 571 308
+2	377	0
+19
+
+chain 92588 a.b:7-9 950 + 721 935 a.b:7-9 1462 + 231 259 1137
+1	1	1
+1	186	0
+25
+
+chain 90196 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 10 35 a.b:7-9 1462 - 1097 1161 673
+16	1	0
+2	0	1
+2	2	40
+1	0	1
+1
+
+chain 89894 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 41 48 chr10 783 + 0 34 1309
+1	2	1
+2	0	28
+2
+
+chain 85681 A,b;c 942 + 731 940 é_1 623 - 0 319 1307
+27	0	108
+53	0	1
+1	0	2
+2	1	0
+125
+
+chain 79516 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 22 49 chr10 783 - 85 112 437
+27
+
+chain 75274 A,b;c 942 + 574 583 a.b:7-9 1462 + 718 727 301
+9
+
+chain 72306 chrX_alt 1310 + 462 1280 chr10 783 + 93 459 571
+144	208	0
+1	274	0
+2	0	0
+87	0	1
+10	1	0
+88	1	31
+2
+
+chain 62681 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 2 15 chr10 783 + 198 211 289
+13
+
+chain 60505 chrUn_KI270302v1 717 + 333 453 a.b:7-9 1462 - 1322 1345 745
+1	0	2
+1	99	0
+16	1	1
+2
+
+chain 57623 chrX_alt 1310 + 0 24 ctg_hap3 78 + 0 24 295
+24
+
+chain 57328 chrUn_KI270302v1 717 + 333 363 a.b:7-9 1462 - 1322 1451 423
+2	0	99
+28
+
+chain 56265 A,b;c 942 + 574 587 a.b:7-9 1462 + 718 729 254
+9	2	0
+2
+
+chain 53706 chrX_alt 1310 + 1128 1149 chr10 783 - 175 196 552
+21
+
+chain 42882 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 20 22 a.b:7-9 1462 + 0 2 149
+2
+
+chain 41992 A,b;c 942 + 370 498 chr10 783 - 655 783 1376
+128
+
+chain 41426 chrX_alt 1310 + 0 2 chr10 783 - 443 445 573
+2
+
+chain 40675 chrUn_KI270302v1 717 + 85 89 a.b:7-9 1462 - 0 4 143
+2	0	0
+2
+
+chain 33072 a.b:7-9 950 + 600 731 a.b:7-9 1462 + 1314 1356 699
+14	104	1
+2	2	0
+1	0	1
+6	0	15
+2
+
+chain 23729 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 36 38 chr10 783 + 0 2 7
+2
+
+chain 17034 a.b:7-9 950 + 600 740 a.b:7-9 1462 + 1314 1454 275
+140
+
+chain 16814 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 32 43 ctg_hap3 78 - 65 78 1279
+2	0	2
+9
+
+chain 14429 a.b:7-9 950 + 226 445 chr10 783 + 670 731 1313
+20	175	16
+1	1	0
+19	0	0
+2	0	2
+1
+
+chain 14372 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 49 a.b:7-9 1462 + 0 61 109
+12	0	14
+1	1	0
+27	0	1
+2	2	0
+4
+
+chain 13870 a.b:7-9 950 + 600 607 a.b:7-9 1462 + 1314 1321 1332
+7
+
+chain 12512 a.b:7-9 950 + 182 232 é_1 623 + 124 174 677
+50
+
+chain 10470 chrX_alt 1310 + 664 771 é_1 623 + 190 192 1096
+1	105	0
+1
+
+chain 9550 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 8 é_1 623 - 559 567 60
+8
+
+# inner
+chain 8202 chrUn_KI270302v1 717 + 202 566 a.b:7-9 1462 + 706 1052 1174
+129	13	0
+2	1	0
+1	1	0
+7	0	2
+24	2	0
+2	2	0
+103	0	1
+48	2	0
+24	1	1
+2
+
+chain 7798 chrX_alt 1310 + 0 297 chr10 783 + 583 783 366
+2	14	12
+118	1	0
+2	2	0
+1	1	1
+15	92	0
+49
+
+chain 7163 a.b:7-9 950 + 0 109 é_1 623 - 349 458 291
+1	0	0
+108
+
+chain 6477 chrUn_KI270302v1 717 + 0 2 chr10 783 + 404 406 1148
+2
+
+chain 6108 a.b:7-9 950 + 721 950 a.b:7-9 1462 + 231 393 1212
+2	2	2
+2	1	1
+1	109	1
+1	0	27
+2	1	1
+1	1	0
+1	0	1
+2	2	0
+2	18	29
+2	1	6
+31	1	1
+46
+
+chain 5907 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 26 49 chr10 783 - 0 23 1204
+23
+
+chain 5229 A,b;c 942 + 0 4 é_1 623 + 342 346 317
+2	0	0
+2
+
+chain 5134 chrX_alt 1310 + 664 1310 é_1 623 + 190 263 756
+18	443	0
+1	29	0
+2	0	1
+1	0	2
+13	13	1
+1	92	0
+29	0	0
+4
+
+chain 5000 edges 100 + 40 60 edges 100 + 40 60 9001
+20
+
+chain 3786 a.b:7-9 950 + 547 560 ctg_hap3 78 - 0 3 1045
+2	10	0
+1
+
+chain 3715 A,b;c 942 + 218 219 a.b:7-9 1462 + 842 843 77
+1
+
+chain 3620 chrUn_KI270302v1 717 + 0 78 ctg_hap3 78 - 0 78 1392
+78
+
+chain 3569 A,b;c 942 + 0 106 é_1 623 - 0 107 1284
+1	1	1
+54	2	0
+32	0	1
+2	13	15
+1
+
+chain 3089 a.b:7-9 950 + 600 601 a.b:7-9 1462 + 1314 1315 666
+1
+
+chain 2315 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 40 41 chr10 783 + 134 135 212
+1
+
+chain 2020 chrX_alt 1310 + 912 1067 chr10 783 + 550 714 1354
+29	0	1
+2	93	1
+2	0	0
+2	0	100
+27
+
+# inner
+chain 1260 a.b:7-9 950 + 762 874 chr10 783 - 110 222 1395
+112
+
+chain 982 a.b:7-9 950 + 0 6 chr10 783 - 604 610 811
+6
+
+chain 874 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 40 42 chr10 783 - 602 604 439
+2
+
+chain 557 a.b:7-9 950 + 0 2 ctg_hap3 78 + 3 5 314
+2
+
+chain 485 chrX_alt 1310 + 912 924 chr10 783 + 550 562 803
+12
+
+chain 472 a.b:7-9 950 + 0 88 é_1 623 - 349 437 357
+88
+
+chain 462 A,b;c 942 + 0 482 chr10 783 - 0 197 1499
+2	285	0
+5	2	0
+54	0	0
+123	0	2
+11
+
+chain 387 chrX_alt 1310 + 926 928 a.b:7-9 1462 + 0 2 670
+2
+
+chain 375 chrX_alt 1310 + 785 813 a.b:7-9 1462 + 855 858 88
+1	25	0
+2
+
+chain 371 chrUn_KI270302v1 717 + 333 376 a.b:7-9 1462 - 1322 1462 886
+1	0	97
+42
+
+chain 336 chrUn_KI270302v1 717 + 0 69 chr10 783 + 404 473 1007
+69
+
+chain 265 chrUn_KI270302v1 717 + 333 365 a.b:7-9 1462 - 1322 1354 1010
+32
+
+chain 238 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 1 3 chr10 783 + 0 2 1478
+2
+
+chain 210 A,b;c 942 + 0 30 é_1 623 - 113 150 123
+2	1	0
+1	0	2
+1	0	0
+2	0	6
+23
+
+chain 204 chrX_alt 1310 + 774 775 ctg_hap3 78 - 0 1 813
+1
+
+chain 196 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 40 49 ctg_hap3 78 + 64 73 153
+9
+
+chain 154 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 25 é_1 623 - 0 23 912
+21	2	0
+2
+
+chain 128 chrUn_KI270302v1 717 + 295 299 chr10 783 + 618 622 181
+2	0	0
+2
+
+chain 125 chrX_alt 1310 + 0 3 a.b:7-9 1462 - 0 5 933
+2	0	2
+1
+
+# inner
+chain 122 chrUn_KI270302v1 717 + 0 136 é_1 623 + 0 135 387
+134	1	0
+1
+
+chain 120 A,b;c 942 + 0 41 a.b:7-9 1462 + 1337 1378 76
+2	0	2
+2	1	0
+34	1	0
+1
+
+chain 99 chrUn_KI270302v1 717 + 409 540 a.b:7-9 1462 - 0 131 824
+2	0	0
+129
+
+chain 89 a.b:7-9 950 + 600 615 a.b:7-9 1462 + 1314 1329 64
+2	0	0
+2	1	1
+10
+
+chain 83 chrUn_KI270302v1 717 + 0 13 é_1 623 + 581 592 440
+2	2	0
+9
+
+# inner
+chain 80 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 49 é_1 623 - 0 23 844
+1	26	0
+22
+
+chain 77 chrUn_KI270302v1 717 + 506 525 é_1 623 - 164 183 1308
+19
+
+chain 75 chrX_alt 1310 + 0 2 ctg_hap3 78 + 76 78 665
+2
+
+chain 74 chrUn_KI270302v1 717 + 0 2 a.b:7-9 1462 + 0 2 1046
+2
+
+chain 73 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 42 44 a.b:7-9 1462 + 276 278 414
+2
+
+chain 70 edges 100 + 60 61 edges 100 + 60 61 9002
+1
+
+chain 68 a.b:7-9 950 + 912 950 ctg_hap3 78 - 31 70 902
+1	0	1
+2	1	0
+19	0	1
+15
+
+chain 67 a.b:7-9 950 + 600 729 a.b:7-9 1462 + 1314 1462 337
+2	0	30
+15	0	0
+2	2	2
+59	0	1
+10	0	0
+2	13	0
+2	2	2
+2	0	1
+18
+
+chain 67 chrX_alt 1310 + 912 1040 chr10 783 + 550 574 1
+22	104	0
+2
+
+chain 65 a.b:7-9 950 + 0 42 ctg_hap3 78 + 0 42 789
+42
+
+chain 61 a.b:7-9 950 + 321 398 a.b:7-9 1462 - 823 877 225
+2	24	1
+51
+
+chain 61 A,b;c 942 + 850 856 ctg_hap3 78 + 62 68 75
+6
+
+chain 60 edges 100 + 39 40 edges 100 + 39 40 9003
+1
+
+# inner
+chain 59 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 0 49 é_1 623 - 0 39 457
+1	10	0
+22	1	1
+15
+
+chain 56 a.b:7-9 950 + 700 737 ctg_hap3 78 - 29 78 262
+19	2	14
+16
+
+chain 55 chrUn_KI270302v1 717 + 232 233 ctg_hap3 78 - 8 9 158
+1
+
+chain 53 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 11 39 é_1 623 - 0 28 1199
+28
+
+chain 40 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 41 42 é_1 623 + 110 111 695
+1
+
+chain 39 a.b:7-9 950 + 0 2 ctg_hap3 78 + 0 76 172
+1	0	74
+1
+
+chain 37 chrUn_KI270302v1 717 + 409 410 a.b:7-9 1462 - 0 1 822
+1
+
+chain 32 a.b:7-9 950 + 838 839 ctg_hap3 78 - 28 29 1304
+1
+
+chain 22 A,b;c 942 + 574 592 a.b:7-9 1462 + 718 736 660
+18
+
+chain 14 A,b;c 942 + 0 1 ctg_hap3 78 - 43 44 587
+1
+
+chain 14 A,b;c 942 + 444 854 a.b:7-9 1462 + 0 512 18
+1	0	1
+2	321	321
+2	1	0
+17	0	103
+2	1	0
+63
+
+chain 13 chrUn_KI270302v1 717 + 0 21 ctg_hap3 78 - 0 23 1412
+19	0	2
+2
+
+chain 13 chrX_alt 1310 + 386 514 é_1 623 + 315 345 360
+2	98	0
+28
+
+chain 12 a.b:7-9 950 + 0 2 chr10 783 - 770 772 1432
+2
+
+chain 11 xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 49 + 21 22 chr10 783 + 0 1 1095
+1
+

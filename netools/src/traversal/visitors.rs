@@ -88,11 +88,11 @@ impl<'a> Iterator for EventIter<'a> {
     type Item = TraversalEvent<'a>;
 
     fn next(&mut self) -> Option<Self::Item> {
-        if let Some(&top) = self.stack.last() {
-            if self.pos >= self.end || self.store.nodes[top as usize].subtree_end <= self.pos {
-                self.stack.pop();
-                return Some(TraversalEvent::Leave(NodeRef::from_raw(self.store, top)));
-            }
+        if let Some(&top) = self.stack.last()
+            && (self.pos >= self.end || self.store.nodes[top as usize].subtree_end <= self.pos)
+        {
+            self.stack.pop();
+            return Some(TraversalEvent::Leave(NodeRef::from_raw(self.store, top)));
         }
         if self.pos >= self.end {
             return None;

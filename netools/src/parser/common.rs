@@ -145,13 +145,51 @@ pub(crate) fn strip_cr(line: &[u8]) -> &[u8] {
 pub(crate) struct Tokens<'a> {
     line: &'a [u8],
     pos: usize,
+    /// Whether all tokens so far had one space before them, and none behind the last.
+    pub(crate) plain: bool,
 }
 
 impl<'a> Tokens<'a> {
     /// Start tokenising `line` from byte offset `start`.
     #[inline]
     pub(crate) fn new(line: &'a [u8], start: usize) -> Tokens<'a> {
-        Tokens { line, pos: start }
+        Tokens {
+            line,
+            pos: start,
+            plain: true,
+        }
+    }
+
+    /// The part of the line behind the last token.
+    #[inline]
+    pub(crate) fn rest(&self) -> &'a [u8] {
+        &self.line[self.pos..]
+    }
+
+    /// The next token as a number, if it has one space before it, no zero in front, and
+    /// is in range. If not, nothing is taken.
+    #[inline]
+    pub(crate) fn plain_u32(&mut self) -> Option<u32> {
+        let rest = self.rest().strip_prefix(b" ")?;
+        let mut value = 0_u64;
+        let mut length = 0;
+        // Ten digits at most, and then its end.
+        for &byte in rest.iter().take(11) {
+            let digit = byte.wrapping_sub(b'0');
+            if digit > 9 {
+                break;
+            }
+            value = value * 10 + u64::from(digit);
+            length += 1;
+        }
+        let is_end = matches!(rest.get(length), None | Some(b' ' | b'\t'));
+        let is_plain = length == 1 || rest.first().is_some_and(|&first| first != b'0');
+        if length == 0 || !is_end || !is_plain {
+            return None;
+        }
+        let value = u32::try_from(value).ok()?;
+        self.pos += length + 1;
+        Some(value)
     }
 }
 
@@ -161,14 +199,18 @@ impl Iterator for Tokens<'_> {
 
     fn next(&mut self) -> Option<Self::Item> {
         let bytes = self.line;
+        let before = self.pos;
         // Skip separators.
         while self.pos < bytes.len() && matches!(bytes[self.pos], b' ' | b'\t') {
             self.pos += 1;
         }
-        if self.pos >= bytes.len() {
+        let start = self.pos;
+        if start >= bytes.len() {
+            self.plain &= start == before;
             return None;
         }
-        let start = self.pos;
+        // The first token of a line has nothing before it.
+        self.plain &= bytes[before..start] == *b" " || start == before;
         while self.pos < bytes.len() && !matches!(bytes[self.pos], b' ' | b'\t') {
             self.pos += 1;
         }
@@ -215,5 +257,47 @@ mod tests {
         let tokens: Vec<_> = Tokens::new(line, indent.content_start).collect();
         assert_eq!(tokens, vec![(2, 6), (7, 9), (10, 12)]);
         assert_eq!(&line[tokens[0].0..tokens[0].1], b"fill");
+    }
+
+    /// A number is read the same way as a token and at once.
+    #[test]
+    fn plain_numbers() {
+        let texts = [
+            "0",
+            "7",
+            "10",
+            "4294967295",
+            "4294967296",
+            "9999999999",
+            "10000000000",
+            "18446744073709551617",
+            "00",
+            "012",
+            "+5",
+            "-5",
+            "5x",
+            "x",
+            "",
+            "1.5",
+        ];
+        for text in texts {
+            for (before, after) in [(" ", ""), (" ", " 8"), (" ", "\t"), ("  ", ""), ("\t", " ")] {
+                let line = format!("gap{before}{text}{after}");
+                let (mut one, mut other) = (
+                    Tokens::new(line.as_bytes(), 3),
+                    Tokens::new(line.as_bytes(), 3),
+                );
+                let number = one.plain_u32();
+                let is_plain =
+                    before == " " && text.parse::<u32>().is_ok_and(|n| n.to_string() == text);
+                assert_eq!(number.is_some(), is_plain, "{line:?}");
+                if number.is_some() {
+                    let (start, end) = other.next().unwrap();
+                    assert_eq!(parse_u32(&line.as_bytes()[start..end]).ok(), number);
+                }
+                assert_eq!(one.rest(), other.rest(), "{line:?}");
+                assert!(one.plain && other.plain);
+            }
+        }
     }
 }

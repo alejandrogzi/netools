@@ -32,17 +32,17 @@ semantic: each child is indented one space deeper than its parent.
 
 ## Installation
 
-This crate is not published. Add it by path or git dependency:
+The library:
 
 ```toml
 [dependencies]
-netools = { path = "path/to/netools" }
+netools = "0.0.5"
 ```
 
-Build the CLI:
+The command:
 
 ```sh
-cargo build --release --features cli
+cargo install netools --features cli
 ```
 
 ## Features
@@ -55,8 +55,9 @@ cargo build --release --features cli
 | `index`    |         | section / chain-id / reference-interval indexes      |
 | `write`    |         | canonical writer, `Display`, `to_net_string`         |
 | `chainnet` |         | chain-driven NET construction (`chaintools`, `twobit`) |
+| `align`    |         | NETs with their chains and genomes: cut, reciprocal best, convert (implies `chainnet`) |
 | `serde`    |         | `serde` derives on small model types                 |
-| `cli`      |         | the `netools` binary (implies `chainnet parallel write index gzip`) |
+| `cli`      |         | the `netools` binary (implies `align parallel write index gzip`) |
 
 Core sequential parsing and streaming depend only on `std`.
 
@@ -228,7 +229,7 @@ and does not serialize or reparse an intermediate raw NET.
 ## CLI
 
 ```text
-netools <net|validate|view|stats|split|sort|filter|merge> [OPTIONS]
+netools <net|syntenic|subset|rbest|convert|validate|view|stats|split|sort|filter|merge> [OPTIONS]
 ```
 
 Global flags: `--threads`, `--log-level`, `--parse-mode`, `--gzip`/`--no-gzip`.
@@ -253,7 +254,22 @@ netools net --chain input.chain \
   --query-2bit query.2bit \
   --reference-net cleaner.net \
   --preset ccr
+netools syntenic noClass.net -o hg38.mm39.net
+netools subset hg38.mm39.net hg38.mm39.all.chain -o hg38.mm39.subset.chain
+netools rbest hg38.mm39.subset.chain --reference-2bit hg38.2bit --query-2bit mm39.2bit \
+  --reference-net hg38.mm39.rbest.net --reference-chain hg38.mm39.rbest.chain
+netools convert hg38.mm39.net hg38.mm39.all.chain --to maf -r hg38.2bit -q mm39.2bit \
+  --reference-prefix hg38. --query-prefix mm39. -o hg38.mm39.sing.maf
+netools convert hg38.mm39.net --to bed --max-gap 100 -o hg38.mm39.bed
 ```
+
+`syntenic`, `subset`, `rbest` and `convert` write the same bytes as UCSC's
+`netSyntenic`, `netChainSubset`, `doRecipBest.pl`, `netToAxt | axtSort | axtToMaf`
+and `netToBed`. The `over.chain` files that UCSC publishes are not the output of `subset`
+but of `chainStitchId` after it, which joins the parts of a chain again; `rbest`
+takes both. Chains with blocks of 0 bases give the NETs that `chainNet` makes of them;
+where it ends with a failed assertion, or writes a fill at 2147483647, `net` and
+`rbest` end with an error.
 
 Tree-aware filter policies are explicit: `prune` (drop failing subtrees,
 UCSC-compatible default), `retain-ancestors` (keep matching paths), and
@@ -262,8 +278,8 @@ UCSC-compatible default), `retain-ancestors` (keep matching paths), and
 ## Performance & gzip limitations
 
 Parsing is `O(bytes + nodes + attributes)` with a handful of arena allocations
-and no per-token `String`s. Coordinates are 32-bit (`u32`), so a single input is
-limited to 4 GiB; chain ids are 64-bit. With ordinary gzip, decompression is not
+and no per-token `String`s. Coordinates are 32-bit (`u32`) and chain ids 64-bit. An
+input can have up to 1 TiB of text and 4 billion records. With ordinary gzip, decompression is not
 random-access and section-level parallelism only applies after decompression;
 `mmap` maps the *compressed* bytes, which must still be inflated before parsing.
 

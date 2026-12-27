@@ -73,6 +73,27 @@ pub enum ChainNetError {
         /// Brief reason.
         reason: &'static str,
     },
+    /// A fill names a chain that is not among the chains.
+    MissingChain(u64),
+    /// A fill lies where its chain has no block, or on another sequence: the NET
+    /// was not made from these chains.
+    FillWithoutBlocks {
+        /// Chain ID.
+        chain_id: u64,
+        /// Reference sequence of the fill.
+        sequence: Vec<u8>,
+        /// Start of the stretch on it.
+        start: u32,
+        /// End of the stretch.
+        end: u32,
+    },
+    /// Two chains with one id cannot be joined.
+    Unjoinable {
+        /// Chain ID.
+        chain_id: u64,
+        /// Brief reason.
+        reason: &'static str,
+    },
     /// An option value was invalid.
     InvalidOption(&'static str),
     /// Available-space invariants were violated.
@@ -149,6 +170,25 @@ impl fmt::Display for ChainNetError {
                     f,
                     "malformed block progression in chain {chain_id}: {reason}"
                 )
+            }
+            Self::MissingChain(id) => {
+                write!(
+                    f,
+                    "the NET uses chain {id}, which the chain file does not have"
+                )
+            }
+            Self::FillWithoutBlocks {
+                chain_id,
+                sequence,
+                start,
+                end,
+            } => write!(
+                f,
+                "chain {chain_id} has no block in its fill {}:{start}-{end}; was the NET made from these chains?",
+                String::from_utf8_lossy(sequence)
+            ),
+            Self::Unjoinable { chain_id, reason } => {
+                write!(f, "cannot join the parts of chain {chain_id}: {reason}")
             }
             Self::InvalidOption(reason) => write!(f, "invalid net option: {reason}"),
             Self::InvalidSpace { sequence, reason } => write!(

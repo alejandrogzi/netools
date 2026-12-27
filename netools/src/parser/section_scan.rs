@@ -4,20 +4,17 @@
 //! Section boundary detection for parallel parsing.
 //!
 //! A NET file separates into independent sections at every `net` header that
-//! begins at column zero. Scanning for these boundaries is a cheap newline walk
-//! that does not tokenise record lines.
+//! begins at column zero. Such a line is found without a look at the others.
 
 use crate::parser::common::strip_cr;
 
-/// A section's byte span and starting line, in file order.
+/// A section's byte span, in file order.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct SectionSpan {
     /// Inclusive byte offset of the header line.
     pub(crate) start: usize,
     /// Exclusive byte offset where the next section (or EOF) begins.
     pub(crate) end: usize,
-    /// 1-based line number of the header line.
-    pub(crate) start_line: u64,
 }
 
 /// Whether a raw line (already stripped of a trailing CR) is a section header.
@@ -28,30 +25,18 @@ fn is_header_line(line: &[u8]) -> bool {
 
 /// Locate every section span in `bytes`, in file order.
 pub(crate) fn scan_sections(bytes: &[u8]) -> Vec<SectionSpan> {
-    let mut headers: Vec<(usize, u64)> = Vec::new();
-    let mut pos = 0usize;
-    let mut line_no = 1u64;
-    while pos < bytes.len() {
-        let line_end = match memchr::memchr(b'\n', &bytes[pos..]) {
-            Some(i) => pos + i,
-            None => bytes.len(),
-        };
-        let line = strip_cr(&bytes[pos..line_end]);
-        if is_header_line(line) {
-            headers.push((pos, line_no));
-        }
-        pos = line_end + 1;
-        line_no += 1;
-    }
-
-    let mut spans = Vec::with_capacity(headers.len());
-    for (i, &(start, start_line)) in headers.iter().enumerate() {
-        let end = headers.get(i + 1).map_or(bytes.len(), |&(next, _)| next);
-        spans.push(SectionSpan {
-            start,
-            end,
-            start_line,
-        });
+    let is_header = |&start: &usize| {
+        let line = &bytes[start..];
+        let end = memchr::memchr(b'\n', line).unwrap_or(line.len());
+        is_header_line(strip_cr(&line[..end]))
+    };
+    let first = bytes.starts_with(b"net").then_some(0);
+    let more = memchr::memmem::find_iter(bytes, b"\nnet").map(|at| at + 1);
+    let mut starts = first.into_iter().chain(more).filter(is_header).peekable();
+    let mut spans = Vec::new();
+    while let Some(start) = starts.next() {
+        let end = starts.peek().copied().unwrap_or(bytes.len());
+        spans.push(SectionSpan { start, end });
     }
     spans
 }

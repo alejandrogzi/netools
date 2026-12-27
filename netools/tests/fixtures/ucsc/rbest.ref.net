@@ -1,0 +1,82 @@
+net chr2 1000
+ fill 156 11 chr1 + 1062 11 id 45 score 62 ali 11 qDup 11 type top
+ fill 189 44 qA + 274 44 id 58 score 1320 ali 44 qDup 0 type top
+ fill 246 324 chr1 + 2305 450 id 16 score 1741 ali 324 qDup 39 type top
+ fill 583 10 qB - 23 10 id 56 score 2500 ali 10 qDup 0 type top
+ fill 593 1 chr1 + 1818 1 id 30 score 5000 ali 1 qDup 0 type top
+ fill 594 1 qB - 21 1 id 56 score 250 ali 1 qDup 0 type top
+ fill 670 38 chr1 + 2755 12 id 16 score 64 ali 12 qDup 0 type top
+  gap 671 26 chr1 + 2756 0
+ fill 794 30 qC - 4 54 id 49 score 2728 ali 30 qDup 0 type top
+net chr10 3000
+ fill 296 405 qA + 195 305 id 3 score 595 ali 248 qDup 0 type top
+  gap 375 44 qA + 274 44
+  gap 478 13 qA + 377 13
+  gap 596 100 qA + 495 0
+ fill 709 187 qC + 115 185 id 11 score 3617 ali 157 qDup 27 type top
+  gap 713 2 qC + 119 0
+   fill 713 2 qA + 512 2 id 3 score 5 ali 2 qDup 0 type nonSyn
+  gap 737 1 qC + 141 1
+  gap 739 27 qC + 143 27
+ fill 1013 267 qA - 943 165 id 17 score 4728 ali 63 qDup 0 type top
+  gap 1037 1 qA - 1083 1
+  gap 1039 102 qA - 1082 0
+  gap 1166 2 qA - 956 101
+  gap 1169 99 qA - 955 0
+ fill 1372 1157 chr1 - 672 1553 id 15 score 117965 ali 629 qDup 22 type top
+  gap 1472 2 chr1 - 1725 400
+  gap 1574 100 chr1 - 1625 0
+  gap 1685 400 chr1 - 1614 0
+   fill 1751 12 qA - 137 12 id 21 score 249 ali 12 qDup 0 type nonSyn
+   fill 1855 76 chr1 - 14 124 id 6 score 374 ali 75 qOver 0 qFar 1476 qDup 0 type syn
+    gap 1866 1 chr1 - 102 25
+  gap 2203 26 chr1 - 972 24
+   fill 2216 13 qA + 890 13 id 32 score 61 ali 13 qDup 0 type nonSyn
+ fill 2641 1 qA + 915 1 id 32 score 5 ali 1 qDup 0 type top
+ fill 2714 1 chr1 + 1753 1 id 31 score 45 ali 1 qDup 0 type top
+ fill 2888 18 qB + 144 17 id 51 score 5000 ali 17 qDup 0 type top
+  gap 2900 1 qB + 156 0
+ fill 2906 94 qB + 175 95 id 22 score 2491 ali 94 qDup 0 type top
+net chr1 1000
+ fill 535 399 chr1 + 1725 400 id 2 score 3522 ali 397 qDup 0 type top
+  gap 563 1 chr1 + 1753 1
+  gap 628 1 chr1 + 1818 1
+net chrUn_x 3000
+ fill 543 204 qC - 66 104 id 55 score 176822 ali 77 qDup 27 type top
+  gap 545 25 qC - 168 0
+  gap 621 102 qC - 90 0
+ fill 747 172 qA - 617 67 id 23 score 6674 ali 67 qDup 0 type top
+  gap 784 5 qA - 647 0
+   fill 784 5 qB - 33 5 id 14 score 33 ali 5 qDup 0 type nonSyn
+  gap 794 100 qA - 642 0
+   fill 799 23 qB - 0 23 id 14 score 144 ali 22 qDup 0 type nonSyn
+    gap 800 1 qB - 21 1
+ fill 961 262 qA - 500 320 id 28 score 18 ali 84 qDup 42 type top
+  gap 987 1 qA - 794 0
+  gap 999 100 qA - 783 0
+  gap 1104 51 qA - 549 229
+  gap 1180 24 qA - 519 5
+  gap 1209 2 qA - 512 2
+ fill 1325 127 qA - 695 444 id 50 score 101 ali 96 qDup 42 type top
+  gap 1327 5 qA - 1137 0
+  gap 1361 13 qA - 998 110
+  gap 1379 1 qA - 991 2
+  gap 1391 12 qA - 844 136
+ fill 1539 88 qA - 0 88 id 48 score 5000 ali 88 qDup 0 type top
+ fill 1627 69 qB + 100 70 id 7 score 2107 ali 53 qDup 0 type top
+  gap 1671 16 qB + 144 17
+ fill 1789 593 chr1 - 242 770 id 4 score 987 ali 338 qDup 11 type top
+  gap 1800 128 chr1 - 672 329
+  gap 1939 99 chr1 - 560 101
+   fill 1939 65 qA - 119 65 id 28 score 12 ali 53 qDup 0 type nonSyn
+    gap 1974 12 qA - 137 12
+  gap 2043 2 chr1 - 555 0
+  gap 2058 26 chr1 - 540 2
+ fill 2382 115 qB - 38 13 id 60 score 41 ali 13 qDup 0 type top
+  gap 2384 102 qB - 49 0
+ fill 2499 13 qA + 377 13 id 59 score 150283 ali 13 qDup 0 type top
+ fill 2627 121 chr1 - 540 121 id 27 score 430 ali 103 qDup 0 type top
+  gap 2728 18 chr1 - 542 18
+ fill 2748 97 chr1 - 2225 144 id 1 score 2408 ali 70 qDup 39 type top
+  gap 2750 25 chr1 - 2342 25
+  gap 2838 2 chr1 - 2230 0

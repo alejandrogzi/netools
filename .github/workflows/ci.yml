@@ -43,6 +43,7 @@ jobs:
         features:
           - "--no-default-features"
           - "" # default
+          - "--no-default-features --features cli"
           - "--no-default-features --features mmap,gzip"
           - "--no-default-features --features mmap,index"
           - "--no-default-features --features mmap,serde"

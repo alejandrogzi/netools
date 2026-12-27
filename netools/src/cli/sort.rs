@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use clap::ValueEnum;
 
 use crate::Writer;
-use crate::cli::common::{CliResult, Ctx, Output, natural_cmp, read_input};
+use crate::cli::common::{CliResult, Ctx, Files, Output, natural_cmp, read_input};
 
 /// Section ordering.
 #[derive(Debug, Clone, Copy, ValueEnum, Default)]
@@ -52,6 +52,9 @@ pub struct Args {
 }
 
 pub fn run(args: Args, ctx: &Ctx) -> CliResult<ExitCode> {
+    let mut files = Files::default();
+    files.input([&args.input])?;
+    files.output("--output", [&args.output])?;
     let reader = read_input(&args.input, ctx)?;
 
     let mut order: Vec<usize> = (0..reader.len()).collect();

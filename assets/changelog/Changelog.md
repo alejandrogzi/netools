@@ -7,7 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.0.5] — unreleased
+## [0.0.6] — unreleased
+
+### Added
+
+- **`--table` for `netools subset` and `netools rbest`** (feature `table`) — the net
+  layer of a `chaintools` table, straight from memory. The file is the one that
+  `chaintools convert --to table --layer net` makes of the chains and the `--net-info`.
+
+### Changed
+
+- Depends on `chaintools` 0.0.15, whose `Genome` and alignments `align` uses. Crates
+  that pass a `Reader` to the feature `chainnet` need that version as well. With the
+  feature `gzip` it brings libdeflate, so a build needs a C compiler.
+
+---
+
+## [0.0.5] — 2026-12-27
 
 ### Added
 

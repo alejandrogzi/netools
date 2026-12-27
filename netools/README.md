@@ -56,6 +56,7 @@ cargo install netools --features cli
 | `write`    |         | canonical writer, `Display`, `to_net_string`         |
 | `chainnet` |         | chain-driven NET construction (`chaintools`, `twobit`) |
 | `align`    |         | NETs with their chains and genomes: cut, reciprocal best, convert (implies `chainnet`) |
+| `table`    |         | the net layer of a `chaintools` table, from memory (implies `align parallel`) |
 | `serde`    |         | `serde` derives on small model types                 |
 | `cli`      |         | the `netools` binary (implies `align parallel write index gzip`) |
 

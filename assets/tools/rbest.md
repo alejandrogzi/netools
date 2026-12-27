@@ -11,6 +11,7 @@ netools rbest <CHAIN> [--net <NET>]
               (--query-sizes <PATH> | --query-2bit <PATH>)
               [--reference-net <PATH>] [--reference-chain <PATH>]
               [--query-net <PATH>] [--query-chain <PATH>]
+              [--table <FILE.parquet> | --table <STORE> --species <NAME>]
 ```
 
 `CHAIN` has the chains that a NET uses, like the liftOver files of UCSC. With
@@ -28,6 +29,13 @@ because a fill would have nothing but one block of 0 bases, or writes a fill at
    and join the chains by it: `--query-net` and `--query-chain`.
 3. Swap these back, and make the NET on the reference: `--reference-chain` and
    `--reference-net`.
+
+`--table` (feature `table`) writes the chains on the reference, cut to their NET, as the
+net layer of a `chaintools` table. It is the file that `netools subset
+--split-on-insert --rbest-chains --table` makes of `--reference-net` and
+`--reference-chain`, but these are not written. `is_rbest` is true for all of it. As in
+the NET, a chain is not in it if `chainPreNet` leaves it out, because better chains span
+it: for hg38 and mm39 these are 13 chains with one base each.
 
 The sizes are used in the order of their files, as `chainNet` does, so the order of
 the sections is that of the size files.

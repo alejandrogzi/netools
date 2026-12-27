@@ -10,6 +10,8 @@ netools subset <NET> <CHAIN> [-o <OUTPUT>] [--split-on-insert] [--whole-chains]
                [--type <TYPE>] [--skip-missing] [--gap-out <PATH>]
                [--net-info <PATH> [--rbest-net <NET> |
                                    --rbest-chains <CHAIN> [--split-on-rbest]]]
+netools subset <NET> <CHAIN> --split-on-insert
+               --table <FILE.parquet> | --table <STORE> --species <NAME>
 ```
 
 The chains may be in any order. Only those that the NET uses are kept in memory.
@@ -24,6 +26,8 @@ The chains may be in any order. Only those that the NET uses are kept in memory.
 | `--skip-missing` | `-skipMissing` | Leave out fills whose chain is not in the file. Without this they are an error. |
 | `--gap-out` | `-gapOut` | Write the gaps of the chains to a file. |
 | `--net-info` | | Write what the NET says of each output chain: see below. |
+| `--table` | | Write the net layer of a chain table: see below. |
+| `--species` | | The name of the query genome in the store of `--table`. |
 | `--rbest-chains` | | The reciprocal best chains, to fill the column `is_rbest` exactly. |
 | `--split-on-rbest` | | Cut the output chains where they enter or leave the reciprocal best chains. |
 | `--rbest-net` | | The reciprocal best NET, to fill the column `is_rbest` by the ranges of its fills. |
@@ -47,7 +51,19 @@ line for each chain of the output, in its order:
 
 `chaintools convert --to table --layer net` (chaintools 0.0.15) takes both files.
 
-### `is_rbest`
+## `--table`
+
+Needs a build with the feature `table`. Writes the output chains, with the columns of
+`--net-info`, as the net layer of a `chaintools` table: `<FILE.parquet>`, or
+`<STORE>/sp=<NAME>/net_chains.parquet`. The file is, byte for byte, the one that
+`chaintools convert --to table --layer net` makes of the chains and the `--net-info`,
+but neither of these is written. The options for `is_rbest` work as with `--net-info`.
+
+No two chains of the net layer share a base of the reference, so this needs
+`--split-on-insert`. With `--table` there are no chains on standard output, unless
+`-o -` asks for them. `--gzip` has no effect on the table.
+
+## `is_rbest`
 
 | Options | 1 if |
 |---|---|
@@ -96,6 +112,9 @@ netools subset hg38.mm39.net hg38.mm39.all.chain.gz --split-on-insert \
 # the reciprocal best alignments alone
 netools subset hg38.mm39.rbest.net hg38.mm39.rbest.chain --split-on-insert \
   --net-info rbest.tsv -o rbest.chain
+# the net layer in a store of chain tables
+netools subset hg38.mm39.net hg38.mm39.all.chain.gz --split-on-insert \
+  --rbest-chains hg38.mm39.rbest.chain --table hg38.store --species mm39
 ```
 
 ## Global flags

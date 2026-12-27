@@ -7,8 +7,9 @@
 #   docker run --rm -v "$PWD:/data" netools stats /data/genome.net
 #   docker run --rm netools --help
 #
-# All dependencies are pure Rust (gzip uses the zlib-rs backend), so no system
-# libraries are needed at build or run time.
+# The tables of chaintools bring libdeflate and zstd, which are written in C: the
+# build needs a C compiler, which the slim image of Rust has. They are linked in, so
+# no system libraries are needed at run time.
 
 # ---- build stage ----------------------------------------------------------
 FROM rust:1.93.0-slim-bookworm AS builder

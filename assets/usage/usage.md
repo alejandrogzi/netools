@@ -454,6 +454,8 @@ The module `align` (feature `align`) joins a NET with the chains it was made fro
   NETs of `doRecipBest.pl` in memory.
 * `Converter` writes axt, MAF or PAF from a NET, its chains and two `Genome`s
   (`netToAxt`, `axtSort`, `axtToMaf`).
+* `write_net_layer(path, &chains, &pieces, &comments)` (feature `table`) writes what
+  `ChainSet::cut` cuts out to the net layer of a `chaintools` table.
 
 ---
 
@@ -492,6 +494,7 @@ error with the smallest byte offset is reported.
 | `serde` | | `serde` derives on small model types |
 | `chainnet` | | making NETs from chains (`chaintools`, `twobit`) |
 | `align` | | cutting, reciprocal best and conversion (implies `chainnet`) |
+| `table` | | `write_net_layer`, and `--table` in the binary (implies `align parallel`) |
 | `cli` | | the `netools` binary (implies `align parallel write index gzip`) |
 
 Coordinates are 32-bit (`u32`) and chain ids 64-bit. An input can have up to 1 TiB

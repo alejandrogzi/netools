@@ -64,7 +64,8 @@ If a cut is in a gap of the reference, the chain before it keeps the gap: a bloc
 bases follows, and the chain ends where the next one begins. So `chaintools query` and
 its projection say the same of each base of the reference with the cuts and without,
 and of a gap `is_rbest` says what the chain before it is. The score of such a chain is
-that of its blocks. A gap of the query alone at a cut is in neither chain.
+that of its blocks. A gap of the query alone at a cut is in neither chain. `stats`,
+`coverage` and `compare` of chaintools read such chains from version 0.0.15 on.
 
 For `multiz` make the MAF from the chain table (`chaintools convert --layer net`), which
 leaves out a gap at the end of a chain, or from chains without `--split-on-rbest`. From

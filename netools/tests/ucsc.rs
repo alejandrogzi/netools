@@ -76,6 +76,29 @@ fn syntenic_is_net_syntenic() {
     }
 }
 
+#[test]
+fn filter_is_net_filter() {
+    let thresholds = [
+        ["--min-top-score", "3000"],
+        ["--min-syn-score", "2000"],
+        ["--min-syn-size", "100"],
+        ["--min-syn-ali", "60"],
+        ["--max-far", "5"],
+    ];
+    for (raw, syntenic, answer) in [
+        ("raw.net", "noted.net", "syn.net"),
+        ("crowded/raw.net", "crowded/syntenic.net", "crowded/syn.net"),
+    ] {
+        let (raw, syntenic) = (fixture(raw), fixture(syntenic));
+        for args in [
+            ["filter", "--syn", &syntenic],
+            ["syntenic", "--filter", &raw],
+        ] {
+            same(&[&args, thresholds.as_flattened()].concat(), answer);
+        }
+    }
+}
+
 /// Compares a file that a command wrote besides its standard output.
 #[track_caller]
 fn same_file(args: &[&str], option: &str, answer: &str) {

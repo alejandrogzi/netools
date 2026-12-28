@@ -288,11 +288,14 @@ mod text {
     use std::ops::Range;
 
     use super::*;
+    use crate::algorithms::NetPredicate;
+    use crate::algorithms::filter::has_chain;
     use crate::io::reader::ReaderOptions;
     use crate::io::writer::{write_header, write_ucsc_record};
+    use crate::model::AttributeView;
     use crate::model::node::NodeKind;
     use crate::parser::common::{Tokens, parse_u32, strip_cr};
-    use crate::parser::error::Result;
+    use crate::parser::error::{NetError, NetErrorKind, Result};
     use crate::parser::section_scan::scan_sections;
     use crate::parser::sequential::{Doc, Fields, Found, Header, Sink, check_not_empty};
 
@@ -331,6 +334,15 @@ mod text {
         to: To,
     }
 
+    /// What is done with a NET.
+    #[derive(Debug, Clone, Copy)]
+    pub(crate) enum Task<'p> {
+        /// Find the synteny of all fills, or of those that are kept.
+        Annotate(Option<&'p NetPredicate>),
+        /// Leave out records.
+        Filter(&'p NetPredicate),
+    }
+
     /// What a line becomes.
     #[derive(Debug)]
     enum To {
@@ -339,7 +351,7 @@ mod text {
         /// The same section, as the writer has it.
         Section,
         /// The same record.
-        Gap { depth: u16 },
+        Same { depth: u16 },
         /// The record with its synteny.
         Fill {
             depth: u16,
@@ -353,12 +365,40 @@ mod text {
         ///
         /// With [`ReaderOptions::parallel`] several sections are read at a time.
         pub fn find(text: &'a [u8], options: ReaderOptions) -> Result<Self> {
-            Self::find_in_parts(text, options, PART)
+            Self::find_in_parts(text, options, Task::Annotate(None), PART)
+        }
+
+        /// The same, but only with the records that `predicate` keeps, which looks at
+        /// their synteny too. This is `netSyntenic` and `netFilter` in one.
+        ///
+        /// The counts of `qDup` are those of the whole NET.
+        pub fn find_filtered(
+            text: &'a [u8],
+            options: ReaderOptions,
+            predicate: &NetPredicate,
+        ) -> Result<Self> {
+            Self::find_in_parts(text, options, Task::Annotate(Some(predicate)), PART)
+        }
+
+        /// Filters a NET as `netFilter` does if [`ucsc`](NetPredicate::ucsc) is set. Its
+        /// fills keep the synteny they have.
+        ///
+        /// A record that `predicate` drops is gone with all that is in it, as with
+        /// [`TreeFilterPolicy::Prune`](crate::TreeFilterPolicy::Prune). Comments, and
+        /// sections of which nothing is left, are not written. If the synteny of a fill
+        /// decides and it has no `type`, that is an error.
+        pub fn filtered(
+            text: &'a [u8],
+            options: ReaderOptions,
+            predicate: &NetPredicate,
+        ) -> Result<Self> {
+            Self::find_in_parts(text, options, Task::Filter(predicate), PART)
         }
 
         pub(crate) fn find_in_parts(
             text: &'a [u8],
             options: ReaderOptions,
+            task: Task<'_>,
             size: usize,
         ) -> Result<Self> {
             let sections = scan_sections(text);
@@ -376,15 +416,15 @@ mod text {
             }
             let starts = [0].into_iter().chain(ends.iter().copied());
             let parts = starts.zip(ends.iter().copied()).map(|(a, b)| a..b);
-            let read = |part: Range<usize>| -> Result<Lines<'a>> {
+            let read = |part: Range<usize>| -> Result<Lines<'a, '_>> {
                 let end = part.end;
-                let lines = Lines::new(part.start);
+                let lines = Lines::new(text, part.start, task);
                 let mut lines = Doc::new(text, part, options.parser_config(), lines).run()?;
                 lines.skip_to(end);
                 Ok(lines)
             };
             // The first error in this order is the first in the text.
-            let parts: Vec<Lines<'a>> = if options.parallel {
+            let parts: Vec<Lines<'a, '_>> = if options.parallel {
                 map(parts.collect(), read)
                     .into_iter()
                     .collect::<Result<_>>()?
@@ -394,6 +434,12 @@ mod text {
 
             if sections.is_empty() {
                 check_not_empty(text)?;
+            }
+
+            if let Some(at) = parts.iter().find_map(|part| part.untyped) {
+                let line = 1 + memchr::memchr_iter(b'\n', &text[..at]).count() as u64;
+                let kind = NetErrorKind::MissingNetType;
+                return Err(NetError::new(kind, at as u64, line, 1));
             }
 
             let mut comments = Vec::new();
@@ -452,7 +498,7 @@ mod text {
                     let name = token();
                     return write_header(out, name, parse_u32(token()).unwrap_or_default());
                 }
-                To::Gap { depth } | To::Fill { depth, .. } => depth,
+                To::Same { depth } | To::Fill { depth, .. } => depth,
             };
             let (node, query_name) = fields.read_again(line).map_err(io::Error::other)?;
             let mut attributes = fields.attributes;
@@ -469,7 +515,17 @@ mod text {
     }
 
     /// What is kept of the lines of a part.
-    struct Lines<'a> {
+    struct Lines<'a, 'p> {
+        text: &'a [u8],
+        annotate: bool,
+        predicate: Option<&'p NetPredicate>,
+        /// The depth of the record that was dropped if the next one can be in it. The
+        /// section is at -1.
+        dropped: Option<i32>,
+        /// The first line of the section if none of its records is kept yet.
+        header: Option<Header>,
+        /// The first fill that needs a type and has none.
+        untyped: Option<usize>,
         uses: Uses<'a>,
         comments: Vec<&'a [u8]>,
         edits: Vec<Edit>,
@@ -479,9 +535,19 @@ mod text {
         end: usize,
     }
 
-    impl Lines<'_> {
-        fn new(start: usize) -> Self {
+    impl<'a, 'p> Lines<'a, 'p> {
+        fn new(text: &'a [u8], start: usize, task: Task<'p>) -> Self {
+            let (annotate, predicate) = match task {
+                Task::Annotate(predicate) => (true, predicate),
+                Task::Filter(predicate) => (false, Some(predicate)),
+            };
             Self {
+                text,
+                annotate,
+                predicate,
+                dropped: None,
+                header: None,
+                untyped: None,
                 uses: Uses::default(),
                 comments: Vec::new(),
                 edits: Vec::new(),
@@ -502,12 +568,8 @@ mod text {
         }
     }
 
-    impl<'a> Sink<'a> for Lines<'a> {
-        fn comment(&mut self, line: &'a [u8]) {
-            self.comments.push(line);
-        }
-
-        fn begin(&mut self, header: Header) {
+    impl<'a> Lines<'a, '_> {
+        fn start_section(&mut self, header: Header) {
             self.skip_to(header.line.start);
             self.end = header.line.end;
             if !header.plain {
@@ -518,16 +580,81 @@ mod text {
             }
         }
 
+        /// Whether a record is kept, which nothing around it was dropped for.
+        #[inline]
+        fn is_kept(
+            &mut self,
+            predicate: &NetPredicate,
+            found: &Found<'a, '_>,
+            synteny: Option<(NetTypeKind, Option<(i32, i32)>)>,
+        ) -> bool {
+            let mut annotated;
+            let attributes = match synteny {
+                Some(synteny) => {
+                    annotated = *found.attributes;
+                    // No condition is on the number of duplicated bases.
+                    set(&mut annotated, synteny, 0);
+                    &annotated
+                }
+                None => found.attributes,
+            };
+            let attributes = AttributeView::new(Some(attributes), found.extras, self.text);
+            if !predicate.matches_but_for_synteny(&found.node, found.query_name, &attributes) {
+                return false;
+            }
+            let is_judged = predicate.synteny.is_some() && has_chain(&attributes);
+            if is_judged && !attributes.has(KnownAttr::Type) {
+                self.untyped.get_or_insert(found.line.start);
+            }
+            predicate.matches_synteny(&found.node, &attributes)
+        }
+    }
+
+    impl<'a> Sink<'a> for Lines<'a, '_> {
+        fn comment(&mut self, line: &'a [u8]) {
+            if self.predicate.is_none() {
+                self.comments.push(line);
+            }
+        }
+
+        fn begin(&mut self, header: Header) {
+            let Some(predicate) = self.predicate else {
+                return self.start_section(header);
+            };
+            let is_kept = predicate.matches_reference(header.name.resolve(self.text));
+            self.dropped = (!is_kept).then_some(-1);
+            self.header = Some(header);
+        }
+
         #[inline]
         fn record(&mut self, found: Found<'a, '_>) {
+            let depth = found.node.depth;
+            let synteny = if self.annotate {
+                let is_fill = is_fill(found.attributes);
+                let place = self.uses.add(&found.node, found.query_name, is_fill);
+                self.open.truncate(usize::from(depth));
+                let synteny = is_fill.then(|| synteny(place, self.open.last().copied()));
+                self.open.push(place);
+                synteny
+            } else {
+                None
+            };
+            if let Some(predicate) = self.predicate {
+                if self.dropped.is_some_and(|above| above < i32::from(depth)) {
+                    return;
+                }
+                let is_kept = self.is_kept(predicate, &found, synteny);
+                self.dropped = (!is_kept).then_some(i32::from(depth));
+                if !is_kept {
+                    return;
+                }
+                if let Some(header) = self.header.take() {
+                    self.start_section(header);
+                }
+            }
             self.skip_to(found.line.start);
             self.end = found.line.end;
-            let depth = found.node.depth;
-            let is_fill = is_fill(found.attributes);
-            let place = self.uses.add(&found.node, found.query_name, is_fill);
-            self.open.truncate(usize::from(depth));
-            let to = if is_fill {
-                let (kind, over_and_far) = synteny(place, self.open.last().copied());
+            let to = if let Some((kind, over_and_far)) = synteny {
                 Some(To::Fill {
                     depth,
                     kind,
@@ -536,7 +663,7 @@ mod text {
             } else {
                 // A `fill` without a chain is written as a gap.
                 let is_same = found.plain && found.node.kind == NodeKind::Gap;
-                (!is_same).then_some(To::Gap { depth })
+                (!is_same).then_some(To::Same { depth })
             };
             if let Some(to) = to {
                 self.edits.push(Edit {
@@ -544,13 +671,14 @@ mod text {
                     to,
                 });
             }
-            self.open.push(place);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[cfg(feature = "write")]
+    use super::text::Task;
     use super::*;
 
     fn annotated(text: &str) -> Vec<String> {
@@ -723,16 +851,97 @@ mod tests {
             let records = format!("{records:?}");
             for (size, parallel) in [(1, true), (1, false), (150, true), (usize::MAX, false)] {
                 let options = options.clone().parallel(parallel).build();
-                let text = Synteny::find_in_parts(net.as_bytes(), options, size).map(|net| {
-                    let mut out = Vec::new();
-                    net.write(&mut out).unwrap();
-                    String::from_utf8(out).unwrap()
-                });
+                let text =
+                    Synteny::find_in_parts(net.as_bytes(), options, Task::Annotate(None), size)
+                        .map(|net| {
+                            let mut out = Vec::new();
+                            net.write(&mut out).unwrap();
+                            String::from_utf8(out).unwrap()
+                        });
                 assert_eq!(format!("{text:?}"), records, "{size} {net}");
             }
         }
         // Enough of both.
         assert!(same[0] > 500 && same[1] > 1000, "{same:?}");
+    }
+
+    /// Text that is filtered is what the filter makes of the records, with and without
+    /// their synteny.
+    #[cfg(feature = "write")]
+    #[test]
+    fn filtered_text_becomes_what_the_filtered_records_become() {
+        use crate::{
+            FieldOrder, NetPredicate, SyntenyRule, SyntenyThresholds, TreeFilterPolicy, Writer,
+            WriterOptions,
+        };
+
+        // Of the odd nets some records pass each of these, and some do not.
+        let by_synteny = NetPredicate {
+            synteny: Some(SyntenyRule::Syntenic(SyntenyThresholds {
+                min_top_score: 7.0,
+                min_score: 2.0,
+                min_size: 11,
+                min_ali: 0,
+                max_far: 3,
+            })),
+            ucsc: true,
+            ..NetPredicate::new()
+        };
+        let by_others = NetPredicate {
+            min_gap: Some(11),
+            min_score: Some(1.0),
+            not_query_names: Some([b"z".to_vec()].into()),
+            ucsc: true,
+            ..NetPredicate::new()
+        };
+        let written = |nets: Vec<OwnedNet>| {
+            let mut out = Vec::new();
+            let options = WriterOptions {
+                field_order: FieldOrder::Ucsc,
+                ..WriterOptions::default()
+            };
+            let mut writer = Writer::with_options(&mut out, options);
+            let nets = nets.iter().map(OwnedNet::as_ref);
+            nets.filter(|net| !net.is_empty())
+                .for_each(|net| writer.write_net(net).unwrap());
+            String::from_utf8(out).unwrap()
+        };
+        let filtered = |reader: &Reader<Net>, predicate: &NetPredicate| {
+            let nets = reader.nets();
+            written(
+                nets.map(|net| net.filter(predicate, TreeFilterPolicy::Prune))
+                    .collect(),
+            )
+        };
+        let mut changed = [0; 2];
+        for seed in 0..3000 {
+            let net = odd_net(seed);
+            let Ok(mut reader) = Reader::from_owned_bytes(net.clone().into()) else {
+                continue;
+            };
+            let check = |net: &str, task, answer: &str| {
+                for (size, parallel) in [(1, true), (150, false)] {
+                    let options = Reader::options().parallel(parallel).build();
+                    let text = Synteny::find_in_parts(net.as_bytes(), options, task, size);
+                    let mut out = Vec::new();
+                    text.unwrap().write(&mut out).unwrap();
+                    assert_eq!(String::from_utf8(out).unwrap(), answer, "{task:?} {net}");
+                }
+            };
+            let answer = filtered(&reader, &by_others);
+            check(&net, Task::Filter(&by_others), &answer);
+            reader.annotate_synteny();
+            let all = written(reader.nets().map(|net| net.to_owned()).collect());
+            for (predicate, changed) in [&by_synteny, &by_others].into_iter().zip(&mut changed) {
+                let answer = filtered(&reader, predicate);
+                check(&net, Task::Annotate(Some(predicate)), &answer);
+                if !all.is_empty() {
+                    check(&all, Task::Filter(predicate), &answer);
+                }
+                *changed += u32::from(!answer.is_empty() && answer != all);
+            }
+        }
+        assert!(changed.iter().all(|&nets| nets > 500), "{changed:?}");
     }
 
     #[test]

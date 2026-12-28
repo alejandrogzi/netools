@@ -198,7 +198,8 @@ pub fn pre_net<'a>(
     for chain in chains {
         let reference = reference.of(chain.id, "reference", &chain.reference)?;
         let query = query.of(chain.id, "query", &chain.query)?;
-        if !options.include_haplotypes && crate::chainnet::is_haplotype(&chain.query.name) {
+        if !options.include_haplotypes && crate::algorithms::filter::is_haplotype(&chain.query.name)
+        {
             continue;
         }
         let new = chain.blocks.iter().any(|block| {

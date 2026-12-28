@@ -256,6 +256,7 @@ netools net --chain input.chain \
   --reference-net cleaner.net \
   --preset ccr
 netools syntenic noClass.net -o hg38.mm39.net
+netools filter --syn hg38.mm39.net -o hg38.mm39.syn.net
 netools subset hg38.mm39.net hg38.mm39.all.chain -o hg38.mm39.subset.chain
 netools rbest hg38.mm39.subset.chain --reference-2bit hg38.2bit --query-2bit mm39.2bit \
   --reference-net hg38.mm39.rbest.net --reference-chain hg38.mm39.rbest.chain
@@ -266,9 +267,9 @@ netools convert hg38.mm39.net --to bed --max-gap 100 -o hg38.mm39.bed
 
 `syntenic`, `subset`, `rbest` and `convert` write the same bytes as UCSC's
 `netSyntenic`, `netChainSubset`, `doRecipBest.pl`, `netToAxt | axtSort | axtToMaf`
-and `netToBed`. The `over.chain` files that UCSC publishes are not the output of `subset`
-but of `chainStitchId` after it, which joins the parts of a chain again; `rbest`
-takes both. Chains with blocks of 0 bases give the NETs that `chainNet` makes of them;
+and `netToBed`, and `filter` with `--syn` or `--ucsc` those of `netFilter`. The
+`over.chain` files that UCSC publishes are not the output of `subset` but of
+`chainStitchId` after it, which joins the parts of a chain again; `rbest` takes both. Chains with blocks of 0 bases give the NETs that `chainNet` makes of them;
 where it ends with a failed assertion, or writes a fill at 2147483647, `net` and
 `rbest` end with an error.
 

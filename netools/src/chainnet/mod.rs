@@ -20,7 +20,7 @@ use std::path::Path;
 use chaintools::{Chain, Reader};
 
 #[cfg(feature = "align")]
-pub(crate) use build::{is_haplotype, validate_size};
+pub(crate) use build::validate_size;
 pub use error::{ChainNetError, Result};
 pub use sizes::{SequenceSize, SequenceSizes, SizeSource};
 

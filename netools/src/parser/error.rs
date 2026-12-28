@@ -62,6 +62,8 @@ pub enum NetErrorKind {
     UnknownAttribute,
     /// An unrecognised `type` value in a mode that forbids them.
     UnknownNetType,
+    /// A fill without a `type` where its synteny decides.
+    MissingNetType,
     /// A structural (biological/topological) rule was violated.
     StructuralViolation,
     /// The input used a compression scheme without the required feature.
@@ -95,6 +97,9 @@ impl NetErrorKind {
             NetErrorKind::DuplicateAttribute => "documented attribute appeared twice",
             NetErrorKind::UnknownAttribute => "undocumented attribute rejected",
             NetErrorKind::UnknownNetType => "unrecognised `type` value rejected",
+            NetErrorKind::MissingNetType => {
+                "a fill has no `type`, which `netools syntenic` gives it,"
+            }
             NetErrorKind::StructuralViolation => "structural rule violated",
             NetErrorKind::UnsupportedCompression => "unsupported compression",
             NetErrorKind::LineTooLong => "line exceeded the maximum length",

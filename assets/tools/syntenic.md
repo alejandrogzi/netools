@@ -6,7 +6,7 @@ Give every fill its type (`top`, `syn`, `inv`, `nonSyn`) and the counts `qOver`,
 ## Synopsis
 
 ```text
-netools syntenic [INPUT] [-o <OUTPUT>]
+netools syntenic [INPUT] [-o <OUTPUT>] [--filter [THRESHOLDS...]]
 ```
 
 `INPUT` and `OUTPUT` are `-`, standard input and output, unless given.
@@ -24,6 +24,12 @@ As `netSyntenic` does, it writes attributes in UCSC's order, puts `#` lines firs
 rounds scores to whole numbers and leaves out attributes that UCSC does not know.
 The other commands of netools keep those.
 
+## Only the syntenic part
+
+`--filter` leaves out what [`netools filter --syn`](filter.md#synteny) drops, with the same
+thresholds, in the same pass. The output is that of `netSyntenic` and `netFilter -syn` after
+each other. `qDup` counts all fills of the input, also those that are left out.
+
 ## Memory
 
 The text is read once for the use of the query and written in a second pass, in which
@@ -37,6 +43,7 @@ before all of the input has been read without an error.
 ```sh
 chainNet -minSpace=1 pre.chain hg38.sizes mm39.sizes stdout /dev/null | netools syntenic -o hg38.mm39.net
 netools syntenic noClass.net.gz -o hg38.mm39.net.gz
+netools syntenic --filter noClass.net.gz -o hg38.mm39.syn.net.gz
 ```
 
 ## Global flags

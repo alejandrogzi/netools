@@ -319,6 +319,23 @@ let sub = net.roots().next().unwrap().clone_subtree();
 Tree policies: `Prune` (drop failing subtrees), `RetainAncestors` (keep matching
 paths), `Promote` (reparent survivors to the nearest kept ancestor).
 
+`Synteny::filtered` goes from text to text without building the records, as UCSC's
+`netFilter` does, and `Synteny::find_filtered` finds the synteny of the fills first:
+
+```rust
+use netools::{NetPredicate, ReaderOptions, Synteny, SyntenyRule};
+
+# fn f(net: &[u8]) -> netools::Result<()> {
+let syntenic = NetPredicate {
+    synteny: Some(SyntenyRule::Syntenic(Default::default())),
+    ucsc: true,
+    ..NetPredicate::new()
+};
+let mut out = Vec::new();
+Synteny::filtered(net, ReaderOptions::default(), &syntenic)?.write(&mut out)?;
+# Ok(()) }
+```
+
 ---
 
 ## Streaming

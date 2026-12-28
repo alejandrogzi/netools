@@ -13,6 +13,8 @@ chainNet -minSpace=1 -minScore=0 in.chain r.sizes q.sizes raw.net q.raw.net
 netSyntenic raw.net syntenic.net
 netSyntenic q.raw.net q.syntenic.net
 # noted.net is syntenic.net with more comment lines, some between its fills
+netFilter -syn -minTopScore=3000 -minSynScore=2000 -minSynSize=100 -minSynAli=60 \
+  -maxFar=5 noted.net > syn.net
 netChainSubset -gapOut=subset.gaps noted.net in.chain subset.chain
 netChainSubset -splitOnInsert noted.net in.chain subset.split.chain
 netChainSubset -wholeChains noted.net in.chain subset.whole.chain

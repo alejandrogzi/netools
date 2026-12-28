@@ -7,7 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.0.6] — unreleased
+## [0.0.7] — unreleased
+
+### Added
+
+- **`netools filter --syn`** — the syntenic part of a NET, as UCSC's `netFilter -syn`
+  writes it, byte for byte, with its thresholds; `--nonsyn` and `--chimp-syn` for
+  `-nonsyn` and `-chimpSyn`. In the library `SyntenyRule` and `NetPredicate::synteny`.
+- **`netools syntenic --filter`** — both steps in one pass.
+- `--ucsc` for `netools filter`: gaps pass the bounds on scores, sizes and places, and the
+  output is that of `netFilter`. `Synteny::filtered` in the library, from text to text.
+- More conditions for `netools filter`: `--max-ali`, `--not-query-name`,
+  `--reference-name`, `--not-reference-name`, `--no-random`, `--no-hap`, `--query-region`,
+  `--reference-start`, `--reference-end`, `--query-start`, `--query-end`,
+  `--min-reference-size`, `--min-query-size` and `--min-gap`.
+
+---
+
+## [0.0.6] — 2026-12-27
 
 ### Added
 

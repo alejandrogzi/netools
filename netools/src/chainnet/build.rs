@@ -10,6 +10,7 @@ use chaintools::{Chain, Reader};
 use super::error::{ChainNetError, Result};
 use super::sizes::SequenceSizes;
 use super::{ChainNetOptions, NetSide, NonNestedFilter, try_kent_display_score};
+use crate::algorithms::filter::is_haplotype;
 use crate::io::reader::NetStore;
 use crate::io::storage::SharedBytes;
 use crate::model::attributes::{KnownAttr, NodeAttributes};
@@ -1211,9 +1212,4 @@ fn build_side(
 struct SectionProducts {
     final_net: Option<OwnedNet>,
     raw_net: Option<OwnedNet>,
-}
-
-pub(crate) fn is_haplotype(name: &[u8]) -> bool {
-    name.windows(4)
-        .any(|window| window == b"_hap" || window == b"_alt")
 }

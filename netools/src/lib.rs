@@ -62,7 +62,7 @@ pub mod cli;
 pub use crate::algorithms::Synteny;
 pub use crate::algorithms::{
     AlignmentSpan, AlignmentSpanIndex, ChainOccurrence, FillContext, NestedFillGapContext,
-    NetPredicate, Stats, TreeFilterPolicy, annotate_synteny,
+    NetPredicate, Stats, SyntenyRule, SyntenyThresholds, TreeFilterPolicy, annotate_synteny,
 };
 #[cfg(feature = "write")]
 pub use crate::io::{

@@ -14,7 +14,7 @@ pub mod syntenic;
 pub use chain_context::{
     AlignmentSpan, AlignmentSpanIndex, ChainOccurrence, FillContext, NestedFillGapContext,
 };
-pub use filter::{NetPredicate, TreeFilterPolicy};
+pub use filter::{NetPredicate, SyntenyRule, SyntenyThresholds, TreeFilterPolicy};
 pub use stats::Stats;
 #[cfg(feature = "write")]
 pub use syntenic::Synteny;

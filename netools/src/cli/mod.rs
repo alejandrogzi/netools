@@ -79,7 +79,7 @@ enum Command {
     /// Order sections and sibling records.
     Sort(sort::Args),
     /// Filter records by predicate.
-    Filter(filter::Args),
+    Filter(Box<filter::Args>),
     /// Merge several files.
     Merge(merge::Args),
 }
@@ -124,7 +124,7 @@ impl Cli {
             Command::Stats(args) => stats::run(args, &ctx),
             Command::Split(args) => split::run(args, &ctx),
             Command::Sort(args) => sort::run(args, &ctx),
-            Command::Filter(args) => filter::run(args, &ctx),
+            Command::Filter(args) => filter::run(*args, &ctx),
             Command::Merge(args) => merge::run(args, &ctx),
         }
     }
